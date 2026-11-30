@@ -59,3 +59,11 @@ After the Phase 2 schema is present, manually apply [202611300003_phase_2_bluepr
 Open an active project and choose **Open storyboard**. Scene edits can be saved as immutable draft versions. A manager or reviewer can mark an exact, previously saved version as reviewed, producing a separate immutable snapshot with the same content hash. Earlier versions are available for comparison. A concurrent save from another session is detected and the browser retains the current edits while reporting the conflict.
 
 Generation workers are still pending. When connected, they must take an explicit reviewed blueprint ID and resolve ordered scenes from that version. Draft edits and a newer storyboard version never replace a version already selected for production. The current editor saves on request. Autosave remains pending.
+
+## Timeline versioning and raw master review
+
+After the Phase 2 media and timeline tables are present, manually apply [202611300004_phase_2_timeline_versions.sql](../supabase/migrations/202611300004_phase_2_timeline_versions.sql) once. Redeploy the existing `media-download` Edge Function to staging for signed raw MP4 preview.
+
+In an active project, open **Timeline**. Select a verified raw MP4 master and set a language code such as `te`, `hi`, or `en`. Add clips to the video, narration, dialogue, music, effects, ambience, subtitle, text, and branding tracks. Edit timeline positions and trim ranges, split a clip at its midpoint, adjust volume and transition settings, and use undo, redo, and zoom. Saving creates a new timeline version. Load an earlier version to start a language variant with the same raw master. The picker shows the 100 most recent verified media versions and recent timeline history shows up to 30 saved versions.
+
+Raw preview plays the selected MP4 through the private download service. It does not composite the edited tracks. Waveforms, mixed playback, and export creation are still pending.

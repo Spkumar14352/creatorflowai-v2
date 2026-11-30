@@ -1,8 +1,8 @@
-type VersionRequest = { brandId: string; assetId: string; versionId: string }
+type VersionRequest = { brandId: string; assetId: string; versionId: string; mode?: 'preview' }
 type DownloadAccess = {
   authenticate: () => Promise<boolean>
   findVerifiedPath: (request: VersionRequest) => Promise<string | null>
-  sign: (path: string) => Promise<string | null>
+  sign: (path: string, preview: boolean) => Promise<string | null>
 }
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
@@ -12,7 +12,7 @@ function isVersionRequest(value: unknown): value is VersionRequest {
   return ['brandId', 'assetId', 'versionId'].every((key) => {
     const item = (value as Record<string, unknown>)[key]
     return typeof item === 'string' && uuid.test(item)
-  })
+  }) && (!('mode' in value) || value.mode === 'preview')
 }
 
 export function createDownloadHandler(origins: ReadonlySet<string>, accessFor: (token: string) => DownloadAccess) {
@@ -40,10 +40,10 @@ export function createDownloadHandler(origins: ReadonlySet<string>, accessFor: (
     try {
       const access = accessFor(token)
       if (!await access.authenticate()) return reply(401, { error: 'Sign in required' })
-      const { brandId, assetId, versionId } = input
-      const path = await access.findVerifiedPath({ brandId, assetId, versionId })
+      const { brandId, assetId, versionId, mode } = input
+      const path = await access.findVerifiedPath({ brandId, assetId, versionId, ...(mode && { mode }) })
       if (!path) return reply(404, { error: 'Media version is unavailable' })
-      const url = await access.sign(path)
+      const url = await access.sign(path, mode === 'preview')
       return url ? reply(200, { url }) : reply(502, { error: 'Could not sign the download' })
     } catch {
       return reply(502, { error: 'Could not authorize the download' })

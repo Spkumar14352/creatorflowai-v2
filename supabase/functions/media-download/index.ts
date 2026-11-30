@@ -25,16 +25,18 @@ Deno.serve(createDownloadHandler(origins, (token) => {
       const { data, error } = await caller.auth.getUser(token)
       return !error && Boolean(data.user)
     },
-    async findVerifiedPath({ brandId, assetId, versionId }) {
-      const { data, error } = await caller.from('asset_versions')
+    async findVerifiedPath({ brandId, assetId, versionId, mode }) {
+      const query = caller.from('asset_versions')
         .select('storage_path,media_assets!inner(archived_at)')
         .eq('brand_id', brandId).eq('asset_id', assetId).eq('id', versionId)
-        .is('media_assets.archived_at', null).not('verified_at', 'is', null).maybeSingle()
+        .is('media_assets.archived_at', null).not('verified_at', 'is', null)
+      if (mode === 'preview') query.eq('mime_type', 'video/mp4')
+      const { data, error } = await query.maybeSingle()
       if (error) throw error
       return data?.storage_path ?? null
     },
-    async sign(path) {
-      const { data, error } = await storage.createSignedUrl(path, 60, { download: true })
+    async sign(path, preview) {
+      const { data, error } = await storage.createSignedUrl(path, 60, { download: !preview })
       return error ? null : data.signedUrl
     },
   }
