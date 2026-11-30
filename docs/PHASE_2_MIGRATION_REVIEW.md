@@ -22,3 +22,9 @@ The Phase 2 foreign keys reference Phase 1's `brands`, `projects` and `provider_
 Hold Phase 2 SQL until Phase 1 is available, the dedicated V2 staging project's Phase 1 schema is confirmed, and the staging migration is approved. Check that version `202611290002` has not been applied and that the storage bucket ID is available. Paste only [the standalone Phase 2 file](../supabase/migrations/202611290002_video_and_media.sql) into that project's SQL Editor and run it once. The file wraps the changes in a transaction. Record the version and outcome. If execution fails, capture the first error and stop. Keep the combined SQL file out of the manual migration sequence.
 
 After execution, verify all 11 tables and the private bucket. Test reads with same-brand, other-brand, and revoked-membership users. Check direct client write denial and protected object access before wiring any provider or renderer. The bundled full-install catalog checks do not cover these runtime behaviors.
+
+## First application batch
+
+The authenticated studio now includes Media Library, Render Queue and Export Center routes. They use actual records scoped to the selected brand, with separate loading, empty, and retry states. The Media Library hides archived assets. The Render Queue displays progress only when the database supplies it. The Export Center shows history and recorded verification dates.
+
+This batch provides read-only views. Uploads, signed downloads, job submission and retries, credit reservations, rendering, and exports require server-side production services. Live use also requires the dedicated V2 staging project's Phase 1 schema and authorization checks, followed by manual application of the standalone Phase 2 migration. Use the existing Phase 1 public Supabase configuration. No additional browser variables are required for this batch.

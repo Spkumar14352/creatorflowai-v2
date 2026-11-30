@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { appearances, readAppearance, type Appearance } from '../../app/appearance'
+import { ProductionCatalog } from '../production/ProductionCatalog'
+import { productionSections, type ProductionSection } from '../production/catalog'
 import { Account, Onboarding, ResetPassword } from './Account'
 import { Dashboard, ProjectWizard, ProjectWorkspace } from './Projects'
 import { loadProjects, loadTenants, organizeProject, writeProject, type Brand, type Project, type ProjectInput, type ProjectLibrary, type OrganizationChange } from './data'
@@ -140,6 +142,16 @@ function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand
   </Routes>
 }
 
+const productionRoutes = Object.entries(productionSections) as [ProductionSection, typeof productionSections[ProductionSection]][]
+
+function BrandStudio({ client, brand }: { client: SupabaseClient; brand: Brand }) {
+  return <Routes>
+    {productionRoutes.map(([section, entry]) => <Route key={section} path={entry.path}
+      element={<ProductionCatalog key={section} client={client} brand={brand} section={section} />} />)}
+    <Route path="*" element={<BrandProjects client={client} brand={brand} />} />
+  </Routes>
+}
+
 type ThemeProps = { appearance: Appearance; onAppearanceChange: (value: Appearance) => void }
 
 function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient }) {
@@ -181,9 +193,10 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
       }}>{tenant.data.brands.map((item) => <option key={item.id} value={item.id}>
         {tenant.data.workspaces.find((workspace) => workspace.id === item.workspace_id)?.name} / {item.name}
       </option>)}</select></label>
-      <nav className="flex gap-2 md:w-full md:flex-col" aria-label="Studio">
+      <nav className="flex flex-wrap gap-2 md:w-full md:flex-col" aria-label="Studio">
         <NavLink className="studio-nav" to="/dashboard">Dashboard</NavLink>
         <NavLink className="studio-nav" to="/projects">Projects</NavLink>
+        {productionRoutes.map(([section, entry]) => <NavLink className="studio-nav" key={section} to={entry.path}>{entry.label}</NavLink>)}
       </nav>
     </>}
     <button className="studio-link md:mt-auto" onClick={() => void signOut()}>Sign out</button>
@@ -192,7 +205,7 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
   return <Shell {...theme} nav={nav}>
     {tenant.status === 'loading' ? <Loading label="Loading workspace…" />
       : tenant.status === 'error' ? <Failure message={tenant.message} retry={refresh} />
-      : brand ? <BrandProjects key={brand.id} client={client} brand={brand} />
+      : brand ? <BrandStudio key={brand.id} client={client} brand={brand} />
       : tenant.data.workspaces.length ? <Failure message="Your account has no active brand. Ask a workspace owner to assign one." retry={refresh} />
       : <Routes><Route path="/onboarding" element={<Onboarding client={client} onCreated={(id) => {
         setSelectedBrand(id)
