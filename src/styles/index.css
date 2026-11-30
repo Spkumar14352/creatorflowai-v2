@@ -44,13 +44,13 @@
   }
 
   .studio-control,
-  .studio-panel input:not([type="radio"]),
+  .studio-panel input:not([type="radio"]):not([type="checkbox"]),
   .studio-panel textarea,
   .studio-panel select {
     @apply min-w-0 rounded-control border border-line bg-raised px-3 py-2 text-sm;
   }
 
-  .studio-panel input:not([type="radio"]),
+  .studio-panel input:not([type="radio"]):not([type="checkbox"]),
   .studio-panel textarea,
   .studio-panel select {
     @apply mt-1 block w-full;

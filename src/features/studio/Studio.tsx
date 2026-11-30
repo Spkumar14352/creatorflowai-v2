@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { appearances, readAppearance, type Appearance } from '../../app/appearance'
+import { SceneProduction } from '../production/SceneProduction'
 import { Timeline } from '../production/Timeline'
 import { Storyboard } from '../production/Storyboard'
 import { ProductionCatalog } from '../production/ProductionCatalog'
@@ -81,6 +82,9 @@ function ProjectRoute({ brand, library, save, archive, organize }: {
     {!project.archived_at && <div className="flex flex-wrap gap-2">
       <NavLink className="studio-secondary w-fit" to={`/projects/${project.id}/storyboard`}>Open storyboard</NavLink>
       <NavLink className="studio-secondary w-fit" to={`/projects/${project.id}/timeline`}>Open timeline</NavLink>
+      <NavLink className="studio-secondary w-fit" to={`/projects/${project.id}/production`}>
+        {project.content_type === 'documentary' ? 'Documentary Studio' : 'AI Video Studio'}
+      </NavLink>
     </div>}
     <ProjectWizard key={project.id} brand={brand} project={project}
       onSave={(input) => save(project.id, input)} onArchive={() => archive(project)} />
@@ -100,11 +104,13 @@ function ProjectRoute({ brand, library, save, archive, organize }: {
 }
 
 function ProductionEditor({ client, brand, projects, editor }: {
-  client: SupabaseClient; brand: Brand; projects: Project[]; editor: 'storyboard' | 'timeline'
+  client: SupabaseClient; brand: Brand; projects: Project[]; editor: 'storyboard' | 'timeline' | 'production'
 }) {
   const { projectId } = useParams()
   const project = projects.find((row) => row.id === projectId && !row.archived_at)
   if (!project) return <p role="alert" className="studio-panel">Choose an active project from the current brand.</p>
+  if (editor === 'production') return <SceneProduction key={project.id} client={client} brandId={brand.id}
+    projectId={project.id} projectName={project.name} documentary={project.content_type === 'documentary'} />
   const Editor = editor === 'storyboard' ? Storyboard : Timeline
   return <Editor key={project.id} client={client} brandId={brand.id} projectId={project.id} projectName={project.name} />
 }
@@ -154,6 +160,7 @@ function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand
     <Route path="/projects/new" element={<NewProject brand={brand.name} save={(input) => save(input, null)} />} />
     <Route path="/projects/:projectId/storyboard" element={<ProductionEditor editor="storyboard" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/timeline" element={<ProductionEditor editor="timeline" client={client} brand={brand} projects={projects.data.projects} />} />
+    <Route path="/projects/:projectId/production" element={<ProductionEditor editor="production" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId" element={<ProjectRoute brand={brand.name} library={projects.data} organize={organize}
       save={(id, input) => save(input, id)} archive={archive} />} />
     <Route path="*" element={<Navigate to="/dashboard" replace />} />

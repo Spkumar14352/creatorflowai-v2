@@ -14,8 +14,8 @@ function clientWithResponse(body: unknown, status = 200) {
 describe('Phase 2 production catalog', () => {
   it.each([
     ['media', 'media_assets', 'id,name,category,created_at'],
-    ['queue', 'generation_jobs', 'id,job_type,status,progress,created_at'],
-    ['exports', 'exports', 'id,export_type,status,verified_at,created_at'],
+    ['queue', 'generation_jobs', 'id,job_type,status,progress,created_at,project_id,job_events(safe_details)'],
+    ['exports', 'exports', 'id,export_type,status,verified_at,created_at,asset_versions(id,asset_id)'],
   ] as const)('reads %s for the selected brand with bounded pagination',
     async (section: ProductionSection, table, fields) => {
       const { client, fetch } = clientWithResponse([])

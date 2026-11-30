@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { initialDraft, overlap, overlays, splitClip, tracks, type Clip, type TimelineDraft, type Track } from './timeline'
 
 type Scope = { client: SupabaseClient; brandId: string; projectId: string }
@@ -53,6 +53,7 @@ export function Timeline({ projectName, ...scope }: Scope & { projectName: strin
   const [error, setError] = useState('')
   const [preview, setPreview] = useState<{ id: string; url: string } | null>(null)
   const { draft } = history
+  const navigate = useNavigate()
   const duration = Math.max(1000, ...draft.clips.map((clip) => clip.startMs + clip.durationMs))
 
   useEffect(() => {
@@ -114,6 +115,23 @@ export function Timeline({ projectName, ...scope }: Scope & { projectName: strin
       setError(code === '40001' ? 'A newer timeline version exists. Keep this tab open to copy your changes before reloading.'
         : code === '42501' ? 'Your brand role does not allow saving timelines.'
           : 'Could not save the timeline. Check the language, clips, and staging migration.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function requestExport(version: Version, raw: boolean) {
+    setError('')
+    setBusy(true)
+    try {
+      const { error } = await client.rpc(raw ? 'cfa_export_raw_master' : 'cfa_request_timeline_render', {
+        p_brand: brandId, p_project: projectId, p_timeline: version.id,
+      })
+      if (error) throw error
+      navigate('/exports')
+    } catch (failure) {
+      const code = (failure as { code?: string }).code
+      setError(code === '42501' ? 'Your brand role does not allow this export.' : 'Could not request an export for this verified timeline version.')
     } finally {
       setBusy(false)
     }
@@ -211,10 +229,15 @@ export function Timeline({ projectName, ...scope }: Scope & { projectName: strin
       </fieldset>)}
       {!!data.versions.length && <section className="studio-panel grid gap-3">
         <h2>Recent versions</h2>
-        {data.versions.map((version) => <button className="studio-secondary w-fit" key={version.id} disabled={busy} onClick={() => {
+        {data.versions.map((version) => <div className="flex flex-wrap gap-2" key={version.id}><button className="studio-secondary w-fit" disabled={busy} onClick={() => {
           if (history.undo.length && !window.confirm('Replace the current timeline draft with this version?')) return
           change(draftFrom(version))
-        }}>Load version {version.version_no} · {version.language ?? 'Unspecified language'}</button>)}
+        }}>Load version {version.version_no} · {version.language ?? 'Unspecified language'}</button>
+          {version.raw_master_version_id && <button className="studio-secondary w-fit" disabled={busy}
+            onClick={() => void requestExport(version, true)}>Export raw MP4 · v{version.version_no}</button>}
+          {version.raw_master_version_id && <button className="studio-secondary w-fit" disabled={busy}
+            onClick={() => void requestExport(version, false)}>Queue mixed MP4 · v{version.version_no}</button>}
+        </div>)}
       </section>}
     </>}
   </div>
