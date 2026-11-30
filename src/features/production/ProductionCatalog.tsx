@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { requestMediaDownload } from './media'
 import { MediaUpload } from './MediaUpload'
 import { MediaVersions } from './MediaVersions'
 import {
@@ -17,9 +19,43 @@ function humanize(value: string) {
   return value.replaceAll('_', ' ')
 }
 
-function CatalogRows({ client, brandId, catalog }: { client: SupabaseClient; brandId: string; catalog: Catalog }) {
+function CatalogRows({ client, brandId, catalog, refresh }: {
+  client: SupabaseClient; brandId: string; catalog: Catalog; refresh: () => void
+}) {
   const [expanded, setExpanded] = useState<string | null>(null)
-  return <ul className="divide-y divide-line">
+  const [cancelling, setCancelling] = useState<string | null>(null)
+  const [cancelError, setCancelError] = useState('')
+  const [downloading, setDownloading] = useState<string | null>(null)
+  const [downloadError, setDownloadError] = useState('')
+
+  async function download(row: { id: string; asset_id: string }) {
+    setDownloading(row.id)
+    setDownloadError('')
+    try {
+      const url = await requestMediaDownload(client, brandId, row.asset_id, row.id, AbortSignal.timeout(20_000))
+      window.location.assign(url)
+    } catch {
+      setDownloadError('Could not authorize this export download. Check staging configuration and access.')
+    } finally {
+      setDownloading(null)
+    }
+  }
+
+  async function cancel(id: string) {
+    if (cancelling || !window.confirm('Cancel this queued scene and release its reserved credits?')) return
+    setCancelling(id)
+    setCancelError('')
+    try {
+      const { error } = await client.rpc('cfa_cancel_queued_scene', { p_job: id, p_brand: brandId })
+      if (error) throw error
+      refresh()
+    } catch {
+      setCancelError('Could not cancel this job. It may already be processing, or you may lack billing authority.')
+    } finally {
+      setCancelling(null)
+    }
+  }
+  return <>{(cancelError || downloadError) && <p className="mt-3" role="alert">{cancelError || downloadError}</p>}<ul className="divide-y divide-line">
     {catalog.rows.slice(0, pageSize).map((row) => {
       const title = 'name' in row ? row.name : humanize('job_type' in row ? row.job_type : row.export_type)
       const detail = 'category' in row ? humanize(row.category) : humanize(row.status)
@@ -35,6 +71,14 @@ function CatalogRows({ client, brandId, catalog }: { client: SupabaseClient; bra
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <time className="text-sm text-muted" dateTime={row.created_at}>{dateFormat.format(new Date(row.created_at))}</time>
+            {'job_type' in row && row.job_type === 'scene_video' && row.status === 'queued' &&
+              <button className="studio-secondary" disabled={cancelling !== null} onClick={() => void cancel(row.id)}>Cancel queued scene</button>}
+            {'job_type' in row && row.status === 'failed' && row.job_events?.some((event) => event.safe_details.retrySafe) &&
+              <Link className="studio-secondary" to={`/projects/${row.project_id}/production?retry=${row.id}`}>Review retry</Link>}
+            {'asset_versions' in row && row.status === 'verified' && row.asset_versions && <button
+              className="studio-secondary" disabled={downloading !== null} onClick={() => {
+                if (row.asset_versions) void download(row.asset_versions)
+              }}>Download export</button>}
             {'name' in row && <button className="studio-secondary" aria-expanded={expanded === row.id}
               aria-label={`Versions for ${row.name}`} onClick={() => setExpanded(expanded === row.id ? null : row.id)}>Versions</button>}
           </div>
@@ -42,7 +86,7 @@ function CatalogRows({ client, brandId, catalog }: { client: SupabaseClient; bra
         {expanded === row.id && <MediaVersions client={client} brandId={brandId} assetId={row.id} />}
       </li>
     })}
-  </ul>
+  </ul></>
 }
 
 export function ProductionCatalog({ client, brand, section }: {
@@ -99,7 +143,7 @@ export function ProductionCatalog({ client, brand, section }: {
         <p role="alert">{state.message}</p><button className="studio-secondary w-fit" onClick={refresh}>Retry</button>
       </div>}
       {state.status === 'ready' && (state.catalog.rows.length
-        ? <CatalogRows client={client} brandId={brand.id} catalog={state.catalog} />
+        ? <CatalogRows client={client} brandId={brand.id} catalog={state.catalog} refresh={refresh} />
         : <p role="status" className="mt-4 text-sm text-muted">{page > 0 ? 'There are no records on this page.' : copy.empty}</p>)}
       {state.status === 'ready' && (page > 0 || state.catalog.rows.length > pageSize) && <nav className="mt-4 flex flex-wrap items-center gap-3" aria-label="Record pages">
         <button className="studio-secondary" disabled={page === 0} onClick={() => changePage(page - 1)}>Previous</button>

@@ -2,7 +2,21 @@
 
 From idea to ready-to-publish content.
 
-This checkout contains the Phase 1 studio foundation. With a configured Supabase project it opens the authenticated studio. Without configuration it shows setup status.
+With a configured Supabase project the application opens the authenticated studio. Without configuration it shows setup status.
+
+## Implementation status
+
+| Area | Status |
+| --- | --- |
+| Phase 1 | Implemented. Auth, workspace and brand onboarding, dashboard, projects, permissions, folders and favorites. |
+| Media, storyboard and timeline | Implemented with incremental migrations and hosted private-media functions. Source integrity checks and timeline rendering have local verification. |
+| AI Video and Documentary | Partial. Both can select reviewed scenes and submit explicitly approved offers. Automated documentary research and scripting, advanced provider controls, and mixed editing preview are pending. |
+| Render Queue and credits | Implemented for the reviewed-scene workflow. Reservations, job claiming, reconciliation, cancellation and selective retries are present. Live Replicate processing requires verified models, pricing, server credentials and a worker. |
+| Export Center | Raw and mixed timeline MP4 paths are implemented. The mixed renderer requires a configured FFmpeg worker. Other export formats are unavailable. |
+| Phase 3 | Design references and reviewed migration only. Creative Studio and Brand Kit implementation is pending Batch A review and approval. |
+| Phase 4 | Outside this batch. |
+
+See the [Batch A guide](docs/BATCH_A.md) for the read-only Supabase preflight, migrations, provider configuration, worker commands and staging acceptance checks.
 
 ## Develop locally
 

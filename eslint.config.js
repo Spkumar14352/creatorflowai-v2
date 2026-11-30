@@ -7,6 +7,7 @@ export default [
   { ignores: ['design/**', 'dist/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  { files: ['workers/**/*.ts'], languageOptions: { globals: globals.node } },
   { files: ['supabase/functions/**/*.ts'], languageOptions: { globals: { ...globals.browser, Deno: 'readonly' } } },
   {
     files: ['src/**/*.{ts,tsx}'],

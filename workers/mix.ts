@@ -1,0 +1,89 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { writeFile } from 'node:fs/promises'
+import { overlays, type Clip } from '../src/features/production/timeline.ts'
+
+const exec = promisify(execFile)
+export const maxMasterSeconds = 90
+type Source = { file: string; image: boolean }
+const seconds = (ms: number) => (ms / 1000).toFixed(3)
+
+async function command(bin: string, args: string[], cwd: string, timeout: number) {
+  return exec(bin, args, { cwd, timeout, maxBuffer: 1024 * 1024, windowsHide: true })
+}
+
+export async function mediaDuration(file: string, cwd: string) {
+  const { stdout } = await command('ffprobe', [
+    '-v', 'error', '-protocol_whitelist', 'file,pipe', '-show_entries', 'format=duration',
+    '-of', 'default=noprint_wrappers=1:nokey=1', file,
+  ], cwd, 15_000)
+  const duration = Number(stdout.trim())
+  if (!Number.isFinite(duration) || duration <= 0) throw new Error('Media duration could not be verified')
+  return duration
+}
+
+export async function mixTimeline(cwd: string, clips: Clip[], sources: Map<string, Source>) {
+  const duration = await mediaDuration('master.mp4', cwd)
+  if (duration > maxMasterSeconds || clips.length > 24) throw new Error('Timeline exceeds renderer limits')
+  const args = ['-hide_banner','-loglevel','error','-nostdin','-y','-filter_complex_threads','1']
+  const input = (file: string, image?: boolean) => {
+    if (image) args.push('-loop','1','-framerate','24')
+    args.push('-protocol_whitelist','file,pipe','-threads','1','-i',file)
+  }
+  input('master.mp4')
+  const filters = ['[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p[v0]',
+    `anullsrc=r=48000:cl=stereo,atrim=duration=${duration}[a0]`]
+  const audio = ['[a0]']
+  let visual = '[v0]'
+  let inputNumber = 0
+  const checked = new Map<string, number>()
+  for (const [index, clip] of clips.entries()) {
+    const start = seconds(clip.startMs)
+    const end = seconds(clip.startMs + clip.durationMs)
+    const length = seconds(clip.durationMs)
+    const at = seconds(clip.sourceMs)
+    if (Number(end) > duration + 0.01) throw new Error('A clip extends past the raw master')
+    if (overlays(clip.track)) {
+      const content = clip.text?.trim()
+      if (!content) throw new Error('Overlay has no text')
+      await writeFile(`${cwd}/overlay-${index}.txt`, content)
+      continue
+    }
+    const source = sources.get(clip.assetVersionId ?? '')
+    if (!source) throw new Error('Timeline clip source is unavailable')
+    if (!source.image) {
+      const playable = checked.get(source.file) ?? await mediaDuration(source.file, cwd)
+      checked.set(source.file, playable)
+      if (clip.sourceMs + clip.durationMs > playable * 1000 + 10) throw new Error('A clip exceeds its source duration')
+    }
+    input(source.file, source.image)
+    inputNumber += 1
+    if (clip.track === 'video') {
+      const fade = clip.transition === 'fade' ? `,fade=t=in:st=0:d=${Math.min(0.35, Number(length) / 2)}:alpha=1` : ''
+      filters.push(`[${inputNumber}:v]trim=start=${at}:duration=${length},setpts=PTS-STARTPTS,scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuva420p${fade},setpts=PTS+${start}/TB[clip${index}]`)
+      filters.push(`${visual}[clip${index}]overlay=eof_action=pass:repeatlast=0:enable='gte(t,${start})*lt(t,${end})'[v${index + 1}]`)
+      visual = `[v${index + 1}]`
+    } else {
+      const fade = clip.transition === 'fade' ? `,afade=t=in:st=0:d=${Math.min(0.35, Number(length) / 2)}` : ''
+      filters.push(`[${inputNumber}:a]atrim=start=${at}:duration=${length},asetpts=PTS-STARTPTS,volume=${clip.volume / 100}${fade},adelay=${clip.startMs}:all=1[a${index + 1}]`)
+      audio.push(`[a${index + 1}]`)
+    }
+  }
+
+  // Apply text after video sources so subtitle and branding layers remain over the picture.
+  for (const [index, clip] of clips.entries()) {
+    if (!overlays(clip.track)) continue
+    const start = seconds(clip.startMs)
+    const end = seconds(clip.startMs + clip.durationMs)
+    const y = clip.track === 'branding' ? '32' : clip.track === 'subtitles' ? 'h-th-50' : 'h/2-th/2'
+    const x = clip.track === 'branding' ? 'w-tw-32' : '(w-tw)/2'
+    filters.push(`${visual}drawtext=fontfile=render-font.ttf:textfile=overlay-${index}.txt:expansion=none:fontcolor=white:fontsize=38:box=1:boxcolor=black@0.55:boxborderw=12:x=${x}:y=${y}:enable='gte(t,${start})*lt(t,${end})'[text${index}]`)
+    visual = `[text${index}]`
+  }
+  filters.push(`${audio.join('')}amix=inputs=${audio.length}:duration=first:normalize=0,alimiter=limit=0.95:latency=1[aout]`)
+  await command('ffmpeg', [...args, '-filter_complex', filters.join(';'), '-map', visual, '-map', '[aout]',
+    '-t', String(duration), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-threads', '2', '-preset','fast',
+    '-b:v','440k','-maxrate','500k','-bufsize','500k','-c:a','aac','-b:a','64k','-movflags','+faststart','output.mp4'], cwd, 180_000)
+  const renderedDuration = await mediaDuration('output.mp4', cwd)
+  if (Math.abs(renderedDuration - duration) > 0.2) throw new Error('Rendered duration did not match the master')
+}
