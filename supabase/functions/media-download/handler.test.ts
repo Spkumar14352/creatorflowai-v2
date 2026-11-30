@@ -53,9 +53,17 @@ describe('media-download authorization handler', () => {
     const response = await send(body)
     expect(accessFor).toHaveBeenCalledWith('fixture')
     expect(findVerifiedPath).toHaveBeenCalledWith(ids)
-    expect(sign).toHaveBeenCalledWith(objectPath)
+    expect(sign).toHaveBeenCalledWith(objectPath, false)
     expect(response.status).toBe(200)
     expect(response.headers.get('Cache-Control')).toBe('no-store')
     expect(await response.json()).toEqual({ url: signedUrl })
   })
+  it('passes the explicit preview mode through authorization and signing', async () => {
+    const { send, findVerifiedPath, sign } = fixture()
+    const body = { ...ids, mode: 'preview' }
+    expect((await send(body)).status).toBe(200)
+    expect(findVerifiedPath).toHaveBeenCalledWith(body)
+    expect(sign).toHaveBeenCalledWith(objectPath, true)
+  })
+
 })

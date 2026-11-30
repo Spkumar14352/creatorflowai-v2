@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { MediaUpload } from './MediaUpload'
 import { MediaVersions } from './MediaVersions'
 import {
   loadCatalog, pageSize, productionSections, type Catalog, type ProductionSection,
@@ -84,6 +85,10 @@ export function ProductionCatalog({ client, brand, section }: {
       </div>
       <button className="studio-secondary" disabled={state.status !== 'ready'} onClick={refresh}>Refresh</button>
     </header>
+    {section === 'media' && <MediaUpload client={client} brandId={brand.id} onUploaded={() => {
+      if (page === 0) refresh()
+      else changePage(0)
+    }} />}
     <section className="studio-panel" aria-labelledby="catalog-heading" aria-busy={state.status === 'loading'}>
       <h2 id="catalog-heading">{copy.heading}</h2>
       {state.status === 'loading' && <div role="status" className="mt-4">

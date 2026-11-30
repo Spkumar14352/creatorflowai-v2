@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { MediaUpload } from './MediaUpload'
 import { loadVersions, requestMediaDownload, versionsPerPage, type MediaVersion } from './media'
 
 const sizeFormat = new Intl.NumberFormat()
@@ -56,6 +57,12 @@ export function MediaVersions({ client, brandId, assetId }: {
     setPage(next)
   }
 
+  function refreshVersions() {
+    setPage(0)
+    setState({ status: 'loading' })
+    setRetry((current) => current + 1)
+  }
+
   if (state.status === 'loading') return <p role="status" className="mt-3 text-sm text-muted">Loading versions…</p>
   if (state.status === 'error') return <div className="mt-3 grid gap-2">
     <p role="alert">Could not load asset versions.</p>
@@ -83,6 +90,7 @@ export function MediaVersions({ client, brandId, assetId }: {
       </li>)}
     </ul>
     {error && <p role="alert" className="my-2">{error}</p>}
+    <MediaUpload client={client} brandId={brandId} assetId={assetId} onUploaded={refreshVersions} />
     {(page > 0 || state.versions.length > versionsPerPage) && <nav aria-label="Version pages" className="flex flex-wrap items-center gap-3 py-2">
       <button className="studio-secondary" disabled={page === 0 || downloading !== null} onClick={() => selectPage(page - 1)}>Previous</button>
       <span className="text-sm text-muted">Page {page + 1}</span>

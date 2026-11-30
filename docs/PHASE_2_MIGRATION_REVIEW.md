@@ -41,3 +41,29 @@ For the approved V2 staging project:
 4. Verify with a staging asset whose bytes are in the private bucket and whose version has a trusted `verified_at` timestamp. Confirm a brand member can download it and that a different brand, a revoked member, and a signed-out user cannot obtain a link. Also verify that archived and unverified versions cannot produce links and that a previously issued link expires after 60 seconds.
 
 A newly configured brand may have no versions. Uploading media, recording new versions and verifying their contents will be handled by a later production service.
+
+## Private media ingestion
+
+After the Phase 2 schema is present, manually apply [202611300002_phase_2_media_ingest.sql](../supabase/migrations/202611300002_phase_2_media_ingest.sql) once in V2 staging. This is a new migration added after the combined handoff. Keep the private bucket and direct Storage permissions as configured in the original schema.
+
+Use the same `CFA_STUDIO_ORIGINS` setting as downloads and deploy `supabase functions deploy media-upload --project-ref YOUR_V2_STAGING_REF` from the repository root. Deploy `media-download` as well if it is absent. Hosted Edge Functions supply the server-only Supabase credentials. The browser requires only the existing publishable configuration.
+
+The Media Library accepts JPEG, PNG, WebP, MP4 and WAV files up to 8 MiB. The server checks the file signature and SHA-256 digest. This acceptance check does not decode, scan or transcode media. New filenames are stored with metadata and object keys have generated identifiers. For an existing asset, a new version must use the same media category. Originals are immutable. A reserved version stays unavailable for download until the upload succeeds and the server finalizes its record. Retry with the same file in the same open form to reuse the reserved version. Interrupted uploads may leave a pending version, which remains private and should be reviewed before any retention cleanup.
+
+In staging, upload an image, upload a second version, and download both. Compare their bytes or checksums with the originals. Confirm the browser has no direct upload grants. Check that a viewer and an unrelated tenant cannot upload into a brand and that a different media category cannot be added as a new version.
+
+## Storyboard and blueprint versions
+
+After the Phase 2 schema is present, manually apply [202611300003_phase_2_blueprint_versions.sql](../supabase/migrations/202611300003_phase_2_blueprint_versions.sql) once. This migration is also newer than the combined handoff.
+
+Open an active project and choose **Open storyboard**. Scene edits can be saved as immutable draft versions. A manager or reviewer can mark an exact, previously saved version as reviewed, producing a separate immutable snapshot with the same content hash. Earlier versions are available for comparison. A concurrent save from another session is detected and the browser retains the current edits while reporting the conflict.
+
+Generation workers are still pending. When connected, they must take an explicit reviewed blueprint ID and resolve ordered scenes from that version. Draft edits and a newer storyboard version never replace a version already selected for production. The current editor saves on request. Autosave remains pending.
+
+## Timeline versioning and raw master review
+
+After the Phase 2 media and timeline tables are present, manually apply [202611300004_phase_2_timeline_versions.sql](../supabase/migrations/202611300004_phase_2_timeline_versions.sql) once. Redeploy the existing `media-download` Edge Function to staging for signed raw MP4 preview.
+
+In an active project, open **Timeline**. Select a verified raw MP4 master and set a language code such as `te`, `hi`, or `en`. Add clips to the video, narration, dialogue, music, effects, ambience, subtitle, text, and branding tracks. Edit timeline positions and trim ranges, split a clip at its midpoint, adjust volume and transition settings, and use undo, redo, and zoom. Saving creates a new timeline version. Load an earlier version to start a language variant with the same raw master. The picker shows the 100 most recent verified media versions and recent timeline history shows up to 30 saved versions.
+
+Raw preview plays the selected MP4 through the private download service. It does not composite the edited tracks. Waveforms, mixed playback, and export creation are still pending.
