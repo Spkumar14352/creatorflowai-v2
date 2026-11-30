@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { appearances, readAppearance, type Appearance } from '../../app/appearance'
+import { Storyboard } from '../production/Storyboard'
 import { ProductionCatalog } from '../production/ProductionCatalog'
 import { productionSections, type ProductionSection } from '../production/catalog'
 import { Account, Onboarding, ResetPassword } from './Account'
@@ -76,6 +77,7 @@ function ProjectRoute({ brand, library, save, archive, organize }: {
   if (!project) return <section className="studio-panel"><h1>Project unavailable</h1><p className="mt-2 text-muted">Choose a project from the current brand.</p></section>
   const favorite = library.favorites.has(project.id)
   return <div className="grid gap-6">
+    {!project.archived_at && <NavLink className="studio-secondary w-fit" to={`/projects/${project.id}/storyboard`}>Open storyboard</NavLink>}
     <ProjectWizard key={project.id} brand={brand} project={project}
       onSave={(input) => save(project.id, input)} onArchive={() => archive(project)} />
     <section className="studio-panel flex flex-wrap items-end gap-3" aria-label="Project organization">
@@ -91,6 +93,13 @@ function ProjectRoute({ brand, library, save, archive, organize }: {
       {error && <p role="alert">{error}</p>}
     </section>
   </div>
+}
+
+function ProjectStoryboard({ client, brand, projects }: { client: SupabaseClient; brand: Brand; projects: Project[] }) {
+  const { projectId } = useParams()
+  const project = projects.find((row) => row.id === projectId && !row.archived_at)
+  if (!project) return <p role="alert" className="studio-panel">Choose an active project from the current brand.</p>
+  return <Storyboard key={project.id} client={client} brandId={brand.id} projectId={project.id} projectName={project.name} />
 }
 
 function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand }) {
@@ -136,6 +145,7 @@ function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand
     <Route path="/dashboard" element={<Dashboard projects={projects.data.projects} brand={brand.name} />} />
     <Route path="/projects" element={<ProjectWorkspace library={projects.data} organize={organize} />} />
     <Route path="/projects/new" element={<NewProject brand={brand.name} save={(input) => save(input, null)} />} />
+    <Route path="/projects/:projectId/storyboard" element={<ProjectStoryboard client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId" element={<ProjectRoute brand={brand.name} library={projects.data} organize={organize}
       save={(id, input) => save(input, id)} archive={archive} />} />
     <Route path="*" element={<Navigate to="/dashboard" replace />} />
