@@ -42,7 +42,7 @@ function CatalogRows({ client, brandId, catalog, refresh }: {
   }
 
   async function cancel(id: string) {
-    if (cancelling || !window.confirm('Cancel this queued scene and release its reserved credits?')) return
+    if (cancelling || !window.confirm('Cancel this queued job and release its reserved credits?')) return
     setCancelling(id)
     setCancelError('')
     try {
@@ -71,14 +71,14 @@ function CatalogRows({ client, brandId, catalog, refresh }: {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <time className="text-sm text-muted" dateTime={row.created_at}>{dateFormat.format(new Date(row.created_at))}</time>
-            {'job_type' in row && row.job_type === 'scene_video' && row.status === 'queued' &&
-              <button className="studio-secondary" disabled={cancelling !== null} onClick={() => void cancel(row.id)}>Cancel queued scene</button>}
-            {'job_type' in row && row.status === 'failed' && row.job_events?.some((event) => event.safe_details.retrySafe) &&
+            {'job_type' in row && ['scene_video','image_generate','audio_narration'].includes(row.job_type) && row.status === 'queued' &&
+              <button className="studio-secondary" disabled={cancelling !== null} onClick={() => void cancel(row.id)}>Cancel queued job</button>}
+            {'job_type' in row && row.job_type === 'scene_video' && row.status === 'failed' && row.job_events?.some((event) => event.safe_details.retrySafe) &&
               <Link className="studio-secondary" to={`/projects/${row.project_id}/production?retry=${row.id}`}>Review retry</Link>}
-            {'asset_versions' in row && row.status === 'verified' && row.asset_versions && <button
+            {'asset_versions' in row && ['verified','completed'].includes(row.status) && row.asset_versions && <button
               className="studio-secondary" disabled={downloading !== null} onClick={() => {
                 if (row.asset_versions) void download(row.asset_versions)
-              }}>Download export</button>}
+              }}>{'job_type' in row ? 'Download job output' : 'Download export'}</button>}
             {'name' in row && <button className="studio-secondary" aria-expanded={expanded === row.id}
               aria-label={`Versions for ${row.name}`} onClick={() => setExpanded(expanded === row.id ? null : row.id)}>Versions</button>}
           </div>

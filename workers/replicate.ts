@@ -10,7 +10,7 @@ export function isModelVersion(version: string) {
 
 export function outputUrl(output: unknown) {
   const candidate = Array.isArray(output) && output.length === 1 ? output[0] : output
-  if (typeof candidate !== 'string') throw new Error('Provider did not return one video artifact')
+  if (typeof candidate !== 'string') throw new Error('Provider did not return one supported artifact')
   const url = URL.parse(candidate)
   if (!url || url.protocol !== 'https:' || url.username || url.password || url.port ||
       !(url.hostname === 'replicate.delivery' || url.hostname.endsWith('.replicate.delivery'))) {
@@ -35,10 +35,15 @@ export function createReplicate(token: string, fetcher = fetch) {
     }
     return result
   }
+  function submitInput(version: string, input: Record<string, string | number>) {
+    if (!isModelVersion(version)) throw new Error('Use a pinned Replicate model version')
+    return request('/predictions', { version, input })
+  }
+
   return {
+    submitInput,
     submit(version: string, prompt: string, duration?: number) {
-      if (!isModelVersion(version)) throw new Error('Use a pinned Replicate model version')
-      return request('/predictions', { version, input: { prompt, ...(duration !== undefined && { duration }) } })
+      return submitInput(version, { prompt, ...(duration !== undefined && { duration }) })
     },
     async read(id: string) {
       if (!predictionId.test(id)) throw new Error('Invalid provider reference')

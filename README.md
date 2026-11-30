@@ -13,10 +13,14 @@ With a configured Supabase project the application opens the authenticated studi
 | AI Video and Documentary | Partial. Both can select reviewed scenes and submit explicitly approved offers. Automated documentary research and scripting, advanced provider controls, and mixed editing preview are pending. |
 | Render Queue and credits | Implemented for the reviewed-scene workflow. Reservations, job claiming, reconciliation, cancellation and selective retries are present. Live Replicate processing requires verified models, pricing, server credentials and a worker. |
 | Export Center | Raw and mixed timeline MP4 paths are implemented. The mixed renderer requires a configured FFmpeg worker. Other export formats are unavailable. |
-| Phase 3 | Design references and reviewed migration only. Creative Studio and Brand Kit implementation is pending Batch A review and approval. |
+| Brand Kit | Functional versioned identity, colors, fonts, asset links, preferences and reusable design presets. |
+| Image Studio | Versioned prompt and reference media workflow. Text-to-image worker integration requires verified live configuration. |
+| Thumbnail Studio | Versioned variations with image and text controls, and browser-rendered PNG/JPEG downloads. |
+| Carousel Studio | Versioned slide editing and ordering, two canvas presets, and browser-rendered PNG/PDF/ZIP downloads. |
+| Voiceover & Audio Studio | Versioned multilingual narration, waveform from private audio, pronunciation entries, and language timeline handoff. Live text-to-WAV generation requires verified provider configuration. |
 | Phase 4 | Outside this batch. |
 
-See the [Batch A guide](docs/BATCH_A.md) for the read-only Supabase preflight, migrations, provider configuration, worker commands and staging acceptance checks.
+See the [Batch B guide](docs/BATCH_B.md) for Phase 3 staging, capabilities, and limits. See the [Batch A guide](docs/BATCH_A.md) for the read-only Supabase preflight, migrations, provider configuration, worker commands and staging acceptance checks.
 
 ## Develop locally
 

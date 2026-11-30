@@ -2,6 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { appearances, readAppearance, type Appearance } from '../../app/appearance'
+import { BrandKit } from '../creative/BrandKit'
+import { CreativeStudio } from '../creative/CreativeStudio'
+import { studioTitles, type StudioKind } from '../creative/data'
 import { SceneProduction } from '../production/SceneProduction'
 import { Timeline } from '../production/Timeline'
 import { Storyboard } from '../production/Storyboard'
@@ -85,6 +88,8 @@ function ProjectRoute({ brand, library, save, archive, organize }: {
       <NavLink className="studio-secondary w-fit" to={`/projects/${project.id}/production`}>
         {project.content_type === 'documentary' ? 'Documentary Studio' : 'AI Video Studio'}
       </NavLink>
+      {(Object.entries(studioTitles) as [StudioKind, string][]).map(([kind, title]) => <NavLink key={kind} className="studio-secondary w-fit"
+        to={`/projects/${project.id}/creative/${kind}`}>{title}</NavLink>)}
     </div>}
     <ProjectWizard key={project.id} brand={brand} project={project}
       onSave={(input) => save(project.id, input)} onArchive={() => archive(project)} />
@@ -104,13 +109,18 @@ function ProjectRoute({ brand, library, save, archive, organize }: {
 }
 
 function ProductionEditor({ client, brand, projects, editor }: {
-  client: SupabaseClient; brand: Brand; projects: Project[]; editor: 'storyboard' | 'timeline' | 'production'
+  client: SupabaseClient; brand: Brand; projects: Project[]; editor: 'storyboard' | 'timeline' | 'production' | 'creative'
 }) {
-  const { projectId } = useParams()
+  const { projectId, kind } = useParams()
   const project = projects.find((row) => row.id === projectId && !row.archived_at)
   if (!project) return <p role="alert" className="studio-panel">Choose an active project from the current brand.</p>
   if (editor === 'production') return <SceneProduction key={project.id} client={client} brandId={brand.id}
     projectId={project.id} projectName={project.name} documentary={project.content_type === 'documentary'} />
+  if (editor === 'creative') {
+    if (!kind || !Object.hasOwn(studioTitles, kind)) return <p role="alert" className="studio-panel">Creative studio unavailable.</p>
+    return <CreativeStudio key={project.id + kind} client={client} brandId={brand.id} projectId={project.id}
+      projectName={project.name} kind={kind as StudioKind} />
+  }
   const Editor = editor === 'storyboard' ? Storyboard : Timeline
   return <Editor key={project.id} client={client} brandId={brand.id} projectId={project.id} projectName={project.name} />
 }
@@ -161,6 +171,7 @@ function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand
     <Route path="/projects/:projectId/storyboard" element={<ProductionEditor editor="storyboard" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/timeline" element={<ProductionEditor editor="timeline" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/production" element={<ProductionEditor editor="production" client={client} brand={brand} projects={projects.data.projects} />} />
+    <Route path="/projects/:projectId/creative/:kind" element={<ProductionEditor editor="creative" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId" element={<ProjectRoute brand={brand.name} library={projects.data} organize={organize}
       save={(id, input) => save(input, id)} archive={archive} />} />
     <Route path="*" element={<Navigate to="/dashboard" replace />} />
@@ -169,8 +180,9 @@ function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand
 
 const productionRoutes = Object.entries(productionSections) as [ProductionSection, typeof productionSections[ProductionSection]][]
 
-function BrandStudio({ client, brand }: { client: SupabaseClient; brand: Brand }) {
+function BrandStudio({ client, brand, onBrandChange }: { client: SupabaseClient; brand: Brand; onBrandChange: (id: string) => void }) {
   return <Routes>
+    <Route path="/brand-kit" element={<BrandKit client={client} brand={brand} onBrandChange={onBrandChange} />} />
     {productionRoutes.map(([section, entry]) => <Route key={section} path={entry.path}
       element={<ProductionCatalog key={section} client={client} brand={brand} section={section} />} />)}
     <Route path="*" element={<BrandProjects client={client} brand={brand} />} />
@@ -221,6 +233,7 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
       <nav className="flex flex-wrap gap-2 md:w-full md:flex-col" aria-label="Studio">
         <NavLink className="studio-nav" to="/dashboard">Dashboard</NavLink>
         <NavLink className="studio-nav" to="/projects">Projects</NavLink>
+        <NavLink className="studio-nav" to="/brand-kit">Brand Kit</NavLink>
         {productionRoutes.map(([section, entry]) => <NavLink className="studio-nav" key={section} to={entry.path}>{entry.label}</NavLink>)}
       </nav>
     </>}
@@ -230,7 +243,10 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
   return <Shell {...theme} nav={nav}>
     {tenant.status === 'loading' ? <Loading label="Loading workspace…" />
       : tenant.status === 'error' ? <Failure message={tenant.message} retry={refresh} />
-      : brand ? <BrandStudio key={brand.id} client={client} brand={brand} />
+      : brand ? <BrandStudio key={brand.id} client={client} brand={brand} onBrandChange={(id) => {
+        setSelectedBrand(id)
+        refresh()
+      }} />
       : tenant.data.workspaces.length ? <Failure message="Your account has no active brand. Ask a workspace owner to assign one." retry={refresh} />
       : <Routes><Route path="/onboarding" element={<Onboarding client={client} onCreated={(id) => {
         setSelectedBrand(id)

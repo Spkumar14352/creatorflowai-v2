@@ -22,6 +22,11 @@ export async function mediaDuration(file: string, cwd: string) {
   return duration
 }
 
+export async function validateImage(file: string, cwd: string) {
+  await command('ffmpeg', ['-hide_banner','-loglevel','error','-xerror','-nostdin',
+    '-protocol_whitelist','file,pipe','-threads','1','-i',file,'-frames:v','1','-f','null','-'], cwd, 20_000)
+}
+
 export async function mixTimeline(cwd: string, clips: Clip[], sources: Map<string, Source>) {
   const duration = await mediaDuration('master.mp4', cwd)
   if (duration > maxMasterSeconds || clips.length > 24) throw new Error('Timeline exceeds renderer limits')
