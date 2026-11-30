@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Inter Variable", "Noto Sans Telugu", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-heading: "Manrope Variable", "Noto Sans Telugu", "Noto Sans Devanagari", system-ui, sans-serif;
+  --color-page: var(--cfa-background);
+  --color-panel: var(--cfa-surface);
+  --color-raised: var(--cfa-surfaceRaised);
+  --color-brand: var(--cfa-primary);
+  --color-accent: var(--cfa-accent);
+  --color-ink: var(--cfa-foreground);
+  --color-muted: var(--cfa-muted);
+  --color-line: var(--cfa-border);
+  --radius-control: var(--cfa-radius-control);
+  --radius-card: var(--cfa-radius-card);
+}
+
+@layer base {
+  body {
+    @apply min-h-screen bg-page font-sans text-ink antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--cfa-accent);
+    outline-offset: 3px;
+  }
+}

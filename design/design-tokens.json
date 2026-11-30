@@ -1,0 +1,54 @@
+{
+  "themeDefault": "system",
+  "fonts": {
+    "headings": "Manrope",
+    "body": "Inter",
+    "telugu": "Noto Sans Telugu",
+    "devanagari": "Noto Sans Devanagari"
+  },
+  "spacingPx": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32,
+    48,
+    64
+  ],
+  "radiusPx": {
+    "control": 8,
+    "card": 12,
+    "large": 16
+  },
+  "colors": {
+    "dark": {
+      "background": "#0D1017",
+      "sidebar": "#10131C",
+      "surface": "#151923",
+      "surfaceRaised": "#1B202C",
+      "primary": "#7355E8",
+      "accent": "#A99AFB",
+      "foreground": "#F2F3F7",
+      "muted": "#A7AFBE",
+      "border": "#2A3040",
+      "success": "#69DBC5",
+      "warning": "#F2C477",
+      "destructive": "#FF9B9B"
+    },
+    "light": {
+      "background": "#F5F6FA",
+      "sidebar": "#FFFFFF",
+      "surface": "#FFFFFF",
+      "surfaceRaised": "#F0F2F7",
+      "primary": "#6543D9",
+      "accent": "#6543D9",
+      "foreground": "#171B29",
+      "muted": "#525D70",
+      "border": "#DDE1EA",
+      "success": "#087C6B",
+      "warning": "#8B5B00",
+      "destructive": "#B42332"
+    }
+  }
+}

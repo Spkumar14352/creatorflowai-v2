@@ -1,0 +1,22 @@
+# Phased implementation roadmap
+
+Each phase gets its own branch, migration review, preview, tests, and explicit user approval. No production deployment or paid actions without approval.
+
+| Phase | Screens | Deliverables and exit criteria |
+|---|---|---|
+| 0 | — | Private new repo; initialize React + TypeScript + Vite + Tailwind; lint, tests, CI, staging environment, secrets plan; approve architecture. |
+| 1 | 01–03 | Shared adaptive UI, Auth, workspace/brand onboarding, dashboard, wizard, project CRUD; test membership isolation and project persistence. Establish credit/pricing foundations and minimal settings needed by all phases. |
+| 2 | 04–07, 16–18 | Canonical storyboard revisions, real media storage, queue, video/documentary workflows, timeline and export; test versioning, authorized job/credit reservations, failures and output validation. Implement minimum review checkpoint required before paid generation. |
+| 3 | 08–11, 15 | Creative studios, brand kit, reusable assets, regional-language controls; verify provider capability and non-destructive editing. |
+| 4 | 12–14 | Evidence-aware research, SEO, assistant planning, calendar/campaigns; no live publishing until Phase 5. |
+| 5 | 19–22 | Exact-export approval, social connection and scheduling, AI agents, real analytics; validate permissions, cost caps, idempotency, approval revocation and confirmed publication. Enable integrations only after verification. |
+| 6 | 23–25 | Billing UI and payment integration, full Settings, separate Admin; test payment reconciliation, role enforcement, audit and flags. |
+| 7 | — | Security, accessibility, performance, end-to-end regression, staging UAT, backups/restore drill, deployment and optional legacy migration plan. |
+
+The order deliberately brings Media Library, Render Queue and Export Center forward because production depends on them. Credit ledger/pricing schema starts in Phase 1; do not enable paid provider calls until the actual credit enforcement service is tested. Phase 6 completes commercial billing; no live checkout before then.
+
+## Acceptance gate for every phase
+- Provide actual screenshots (1440×900 desktop, ~390×844 mobile, tablet), changed files, migration diff, and test/build output.
+- Verify light/dark/system, keyboard focus, loading, empty/error/retry states; test auth and tenant isolation.
+- Identify implemented, beta, proposed, unavailable and unverified features; no fabricated usage or pricing.
+- Use branches `phase/01-foundation` etc.; merge only after user approval. Keep current legacy app untouched.
