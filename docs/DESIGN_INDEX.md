@@ -2,7 +2,7 @@
 
 HTML prototypes are design references, not production screens. Open locally in a browser; do not expose them as authenticated app routes. Some earlier screenshots have known layout and accessibility limitations.
 
-Part 01 supplies modules 01–03. Parts 02A and 02B supply modules 04–07 and 16–18. Entries without links identify references expected from subsequent packages.
+Part 01 supplies modules 01–03. Parts 02A and 02B supply modules 04–07 and 16–18. Parts 03A and 03B supply modules 08–11 and 15. Entries without links identify references expected from subsequent packages.
 
 | Module | Prototype | Implementation phase |
 |---|---|---|
@@ -13,14 +13,14 @@ Part 01 supplies modules 01–03. Parts 02A and 02B supply modules 04–07 and 1
 | 05 — Documentary | [Prototype](../design/prototypes/CreatorFlowAI_Documentary_Studio.html) | 2 |
 | 06 — Storyboard | [Prototype](../design/prototypes/CreatorFlowAI_Storyboard_Editor.html) | 2 |
 | 07 — Timeline | [Prototype](../design/prototypes/CreatorFlowAI_Timeline_Editor.html) | 2 |
-| 08 — Image | `CreatorFlowAI_Image_Studio.html` | 3 |
-| 09 — Thumbnail | `CreatorFlowAI_Thumbnail_Studio.html` | 3 |
-| 10 — Carousel | `CreatorFlowAI_Carousel_Studio.html` | 3 |
-| 11 — Audio | `CreatorFlowAI_Audio_Studio.html` | 3 |
+| 08 — Image | [Prototype](../design/prototypes/CreatorFlowAI_Image_Studio.html) | 3 |
+| 09 — Thumbnail | [Prototype](../design/prototypes/CreatorFlowAI_Thumbnail_Studio.html) | 3 |
+| 10 — Carousel | [Prototype](../design/prototypes/CreatorFlowAI_Carousel_Studio.html) | 3 |
+| 11 — Audio | [Prototype](../design/prototypes/CreatorFlowAI_Audio_Studio.html) | 3 |
 | 12 — Research & SEO | `CreatorFlowAI_Research_SEO_Studio.html` | 4 |
 | 13 — AI Assistant | `CreatorFlowAI_AI_Assistant.html` | 4 |
 | 14 — Content Planner | `CreatorFlowAI_Content_Planner.html` | 4 |
-| 15 — Brand Kit | `CreatorFlowAI_Brand_Kit.html` | 3 |
+| 15 — Brand Kit | [Prototype](../design/prototypes/CreatorFlowAI_Brand_Kit.html) | 3 |
 | 16 — Media Library | [Prototype](../design/prototypes/CreatorFlowAI_Media_Library.html) | 2 |
 | 17 — Generation & Render Queue | [Prototype](../design/prototypes/CreatorFlowAI_Render_Queue.html) | 2 |
 | 18 — Export Center | [Prototype](../design/prototypes/CreatorFlowAI_Export_Center.html) | 2 |
