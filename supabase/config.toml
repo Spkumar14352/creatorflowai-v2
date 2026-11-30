@@ -1,0 +1,4 @@
+project_id = "creatorflowai-v2"
+
+[functions.media-download]
+verify_jwt = false
