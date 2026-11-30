@@ -28,3 +28,16 @@ After execution, verify all 11 tables and the private bucket. Test reads with sa
 The authenticated studio now includes Media Library, Render Queue and Export Center routes. They use actual records scoped to the selected brand, with separate loading, empty, and retry states. The Media Library hides archived assets. The Render Queue displays progress only when the database supplies it. The Export Center shows history and recorded verification dates.
 
 This batch provides read-only views. Uploads, signed downloads, job submission and retries, credit reservations, rendering, and exports require server-side production services. Live use also requires the dedicated V2 staging project's Phase 1 schema and authorization checks, followed by manual application of the standalone Phase 2 migration. Use the existing Phase 1 public Supabase configuration. No additional browser variables are required for this batch.
+
+## Private media versions and downloads
+
+Media Library can list the selected asset's version metadata and request a time-limited attachment for a verified version. The Edge Function validates the user's token with Supabase Auth, uses the caller's RLS context to look up the version on an active asset, and uses a server-side credential only to sign the resolved object in the private bucket. Direct object permissions are unchanged. No extra SQL is required for this batch.
+
+For the approved V2 staging project:
+
+1. Confirm the Phase 2 schema and private bucket already exist. If the combined handoff completed successfully, do not run the standalone Phase 2 migration again.
+2. Set the Edge Function secret `CFA_STUDIO_ORIGINS` to a comma-separated list of exact app origins, such as `http://localhost:5173` and your staging origin. Supabase supplies `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` inside hosted Edge Functions. Keep the service-role key server-side.
+3. With the Supabase CLI authenticated, deploy from the repository root using `supabase functions deploy media-download --project-ref YOUR_V2_STAGING_REF`. The function checks the Supabase Auth token itself, so its gateway JWT check is disabled in `supabase/config.toml`. Keep this configuration scoped to this function.
+4. Verify with a staging asset whose bytes are in the private bucket and whose version has a trusted `verified_at` timestamp. Confirm a brand member can download it and that a different brand, a revoked member, and a signed-out user cannot obtain a link. Also verify that archived and unverified versions cannot produce links and that a previously issued link expires after 60 seconds.
+
+A newly configured brand may have no versions. Uploading media, recording new versions and verifying their contents will be handled by a later production service.

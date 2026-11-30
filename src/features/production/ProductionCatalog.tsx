@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { MediaVersions } from './MediaVersions'
 import {
   loadCatalog, pageSize, productionSections, type Catalog, type ProductionSection,
 } from './catalog'
@@ -15,21 +16,29 @@ function humanize(value: string) {
   return value.replaceAll('_', ' ')
 }
 
-function CatalogRows({ catalog }: { catalog: Catalog }) {
+function CatalogRows({ client, brandId, catalog }: { client: SupabaseClient; brandId: string; catalog: Catalog }) {
+  const [expanded, setExpanded] = useState<string | null>(null)
   return <ul className="divide-y divide-line">
     {catalog.rows.slice(0, pageSize).map((row) => {
       const title = 'name' in row ? row.name : humanize('job_type' in row ? row.job_type : row.export_type)
       const detail = 'category' in row ? humanize(row.category) : humanize(row.status)
-      return <li key={row.id} className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 py-4">
-        <div className="min-w-0">
-          <p className={catalog.section === 'media' ? 'break-words font-semibold' : 'break-words font-semibold capitalize'}>{title}</p>
-          <p className="text-sm capitalize text-muted">{detail}</p>
-          {'progress' in row && row.progress !== null && <p className="text-sm text-muted">{row.progress}% reported progress</p>}
-          {'verified_at' in row && row.status === 'verified' && row.verified_at && <p className="text-sm text-muted">
-            Verified <time dateTime={row.verified_at}>{dateFormat.format(new Date(row.verified_at))}</time>
-          </p>}
+      return <li key={row.id} className="py-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+          <div className="min-w-0">
+            <p className={catalog.section === 'media' ? 'break-words font-semibold' : 'break-words font-semibold capitalize'}>{title}</p>
+            <p className="text-sm capitalize text-muted">{detail}</p>
+            {'progress' in row && row.progress !== null && <p className="text-sm text-muted">{row.progress}% reported progress</p>}
+            {'verified_at' in row && row.status === 'verified' && row.verified_at && <p className="text-sm text-muted">
+              Verified <time dateTime={row.verified_at}>{dateFormat.format(new Date(row.verified_at))}</time>
+            </p>}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <time className="text-sm text-muted" dateTime={row.created_at}>{dateFormat.format(new Date(row.created_at))}</time>
+            {'name' in row && <button className="studio-secondary" aria-expanded={expanded === row.id}
+              aria-label={`Versions for ${row.name}`} onClick={() => setExpanded(expanded === row.id ? null : row.id)}>Versions</button>}
+          </div>
         </div>
-        <time className="text-sm text-muted" dateTime={row.created_at}>{dateFormat.format(new Date(row.created_at))}</time>
+        {expanded === row.id && <MediaVersions client={client} brandId={brandId} assetId={row.id} />}
       </li>
     })}
   </ul>
@@ -85,7 +94,7 @@ export function ProductionCatalog({ client, brand, section }: {
         <p role="alert">{state.message}</p><button className="studio-secondary w-fit" onClick={refresh}>Retry</button>
       </div>}
       {state.status === 'ready' && (state.catalog.rows.length
-        ? <CatalogRows catalog={state.catalog} />
+        ? <CatalogRows client={client} brandId={brand.id} catalog={state.catalog} />
         : <p role="status" className="mt-4 text-sm text-muted">{page > 0 ? 'There are no records on this page.' : copy.empty}</p>)}
       {state.status === 'ready' && (page > 0 || state.catalog.rows.length > pageSize) && <nav className="mt-4 flex flex-wrap items-center gap-3" aria-label="Record pages">
         <button className="studio-secondary" disabled={page === 0} onClick={() => changePage(page - 1)}>Previous</button>
