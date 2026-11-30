@@ -1,0 +1,240 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import { appearances, readAppearance, type Appearance } from '../../app/appearance'
+import { Account, Onboarding, ResetPassword } from './Account'
+import { Dashboard, ProjectWizard, ProjectWorkspace } from './Projects'
+import { loadProjects, loadTenants, organizeProject, writeProject, type Brand, type Project, type ProjectInput, type ProjectLibrary, type OrganizationChange } from './data'
+
+type Resource<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: T }
+
+function Loading({ label }: { label: string }) {
+  return <section className="studio-panel" role="status">
+    <p className="text-sm text-muted">{label}</p>
+    <div aria-hidden="true" className="mt-4 h-8 w-2/3 rounded-control bg-raised motion-safe:animate-pulse" />
+  </section>
+}
+
+function Failure({ message, retry }: { message: string; retry: () => void }) {
+  return <section className="studio-panel grid gap-3">
+    <p role="alert">{message}</p><button className="studio-secondary w-fit" onClick={retry}>Retry</button>
+  </section>
+}
+
+function Shell({ appearance, onAppearanceChange, nav, children }: {
+  appearance: Appearance
+  onAppearanceChange: (value: Appearance) => void
+  nav?: ReactNode
+  children: ReactNode
+}) {
+  return <div className="min-h-screen">
+    <a className="sr-only focus:not-sr-only" href="#studio-main">Skip to content</a>
+    <header className="border-b border-line bg-panel">
+      <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="grid size-10 place-items-center rounded-control bg-brand font-heading font-extrabold text-white">CF</span>
+          <div><p className="font-heading font-extrabold">CreatorFlowAI V2</p><p className="text-xs text-muted">by ProdXStore</p></div>
+        </div>
+        <label className="flex items-center gap-2 text-sm">Appearance
+          <select className="studio-control capitalize" value={appearance} onChange={(event) => onAppearanceChange(readAppearance(event.target.value))}>
+            {appearances.map((option) => <option key={option} value={option}>{option}</option>)}
+          </select>
+        </label>
+      </div>
+    </header>
+    <div className={nav ? 'mx-auto flex max-w-screen-2xl flex-col md:flex-row' : 'mx-auto max-w-screen-2xl'}>
+      {nav}
+      <main className="min-w-0 flex-1 px-5 py-8 sm:px-8" id="studio-main" tabIndex={-1}>{children}</main>
+    </div>
+  </div>
+}
+
+function NewProject({ brand, save }: { brand: string; save: (input: ProjectInput) => Promise<void> }) {
+  const [params] = useSearchParams()
+  return <ProjectWizard brand={brand} initialFormat={params.get('format') ?? undefined} onSave={save} />
+}
+
+function ProjectRoute({ brand, library, save, archive, organize }: {
+  brand: string; library: ProjectLibrary
+  organize: (change: OrganizationChange) => Promise<void>
+  save: (id: string, input: ProjectInput) => Promise<void>
+  archive: (project: Project) => Promise<void>
+}) {
+  const { projectId } = useParams()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function change(change: OrganizationChange) {
+    setBusy(true)
+    setError('')
+    try { await organize(change) }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not organize project.') }
+    finally { setBusy(false) }
+  }
+  const project = library.projects.find((row) => row.id === projectId)
+  if (!project) return <section className="studio-panel"><h1>Project unavailable</h1><p className="mt-2 text-muted">Choose a project from the current brand.</p></section>
+  const favorite = library.favorites.has(project.id)
+  return <div className="grid gap-6">
+    <ProjectWizard key={project.id} brand={brand} project={project}
+      onSave={(input) => save(project.id, input)} onArchive={() => archive(project)} />
+    <section className="studio-panel flex flex-wrap items-end gap-3" aria-label="Project organization">
+      {!project.archived_at && <label>Move to folder<select disabled={busy} value={project.folder_id ?? ''} onChange={(event) => {
+        void change({ action: 'move', id: project.id, folderId: event.target.value || null })
+      }}>
+        <option value="">Unfiled</option>
+        {library.folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}
+      </select></label>}
+      <button className="studio-secondary" disabled={busy} aria-pressed={favorite} onClick={() => {
+        void change({ action: favorite ? 'unfavorite' : 'favorite', id: project.id })
+      }}>{favorite ? 'Remove favorite' : 'Add to favorites'}</button>
+      {error && <p role="alert">{error}</p>}
+    </section>
+  </div>
+}
+
+function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand }) {
+  const [projects, setProjects] = useState<Resource<ProjectLibrary>>({ status: 'loading' })
+  const [revision, setRevision] = useState(0)
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    let active = true
+    void loadProjects(client, brand.id).then((data) => {
+      if (active) setProjects({ status: 'ready', data })
+    }, (error: Error) => {
+      if (active) setProjects({ status: 'error', message: error.message })
+    })
+    return () => { active = false }
+  }, [brand.id, client, revision])
+
+  function refresh() {
+    setProjects({ status: 'loading' })
+    setRevision((current) => current + 1)
+  }
+
+  async function save(input: ProjectInput, id: string | null) {
+    const key = await writeProject(client, brand.id, id ? 'update' : 'create', id, input)
+    refresh()
+    navigate(id ? '/projects' : `/projects/${key}`, { replace: true })
+  }
+
+  async function archive(project: Project) {
+    await writeProject(client, brand.id, project.archived_at ? 'restore' : 'archive', project.id)
+    refresh()
+    navigate('/projects', { replace: true })
+  }
+
+  async function organize(change: OrganizationChange) {
+    await organizeProject(client, brand.id, change)
+    setRevision((current) => current + 1)
+  }
+
+  if (projects.status === 'loading') return <Loading label="Loading projects…" />
+  if (projects.status === 'error') return <Failure message={projects.message} retry={refresh} />
+  return <Routes>
+    <Route path="/dashboard" element={<Dashboard projects={projects.data.projects} brand={brand.name} />} />
+    <Route path="/projects" element={<ProjectWorkspace library={projects.data} organize={organize} />} />
+    <Route path="/projects/new" element={<NewProject brand={brand.name} save={(input) => save(input, null)} />} />
+    <Route path="/projects/:projectId" element={<ProjectRoute brand={brand.name} library={projects.data} organize={organize}
+      save={(id, input) => save(input, id)} archive={archive} />} />
+    <Route path="*" element={<Navigate to="/dashboard" replace />} />
+  </Routes>
+}
+
+type ThemeProps = { appearance: Appearance; onAppearanceChange: (value: Appearance) => void }
+
+function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient }) {
+  const [tenant, setTenant] = useState<Resource<Awaited<ReturnType<typeof loadTenants>>>>({ status: 'loading' })
+  const [selectedBrand, setSelectedBrand] = useState('')
+  const [revision, setRevision] = useState(0)
+  const [error, setError] = useState('')
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    let active = true
+    void loadTenants(client).then((data) => {
+      if (active) setTenant({ status: 'ready', data })
+    }, (failure: Error) => {
+      if (active) setTenant({ status: 'error', message: failure.message })
+    })
+    return () => { active = false }
+  }, [client, revision])
+
+  function refresh() {
+    setTenant({ status: 'loading' })
+    setRevision((current) => current + 1)
+  }
+
+  async function signOut() {
+    setError('')
+    const { error } = await client.auth.signOut({ scope: 'local' })
+    if (error) setError('Could not sign out. Please retry.')
+  }
+
+  const brand = tenant.status === 'ready'
+    ? tenant.data.brands.find((item) => item.id === selectedBrand) ?? tenant.data.brands[0]
+    : undefined
+  const nav = <aside className="flex flex-wrap items-start gap-4 border-b border-line bg-panel px-5 py-4 md:min-h-[calc(100vh-73px)] md:w-56 md:shrink-0 md:flex-col md:border-r md:border-b-0">
+    {brand && tenant.status === 'ready' && <>
+      <label className="w-full text-sm">Brand<select className="studio-control mt-1 w-full" value={brand.id} onChange={(event) => {
+        setSelectedBrand(event.target.value)
+        navigate('/dashboard')
+      }}>{tenant.data.brands.map((item) => <option key={item.id} value={item.id}>
+        {tenant.data.workspaces.find((workspace) => workspace.id === item.workspace_id)?.name} / {item.name}
+      </option>)}</select></label>
+      <nav className="flex gap-2 md:w-full md:flex-col" aria-label="Studio">
+        <NavLink className="studio-nav" to="/dashboard">Dashboard</NavLink>
+        <NavLink className="studio-nav" to="/projects">Projects</NavLink>
+      </nav>
+    </>}
+    <button className="studio-link md:mt-auto" onClick={() => void signOut()}>Sign out</button>
+    {error && <p role="alert">{error}</p>}
+  </aside>
+  return <Shell {...theme} nav={nav}>
+    {tenant.status === 'loading' ? <Loading label="Loading workspace…" />
+      : tenant.status === 'error' ? <Failure message={tenant.message} retry={refresh} />
+      : brand ? <BrandProjects key={brand.id} client={client} brand={brand} />
+      : tenant.data.workspaces.length ? <Failure message="Your account has no active brand. Ask a workspace owner to assign one." retry={refresh} />
+      : <Routes><Route path="/onboarding" element={<Onboarding client={client} onCreated={(id) => {
+        setSelectedBrand(id)
+        refresh()
+        navigate('/dashboard', { replace: true })
+      }} />} /><Route path="*" element={<Navigate to="/onboarding" replace />} /></Routes>}
+  </Shell>
+}
+
+function StudioRoutes({ client, ...theme }: ThemeProps & { client: SupabaseClient }) {
+  const [session, setSession] = useState<Session | null | undefined>()
+  const [authError, setAuthError] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, next) => {
+      setSession(next)
+      setAuthError(false)
+      if (event === 'PASSWORD_RECOVERY') navigate('/reset-password', { replace: true })
+    })
+    let active = true
+    void client.auth.getSession().then(({ error }) => { if (active && error) setAuthError(true) })
+    return () => { active = false; subscription.unsubscribe() }
+  }, [client, navigate, retry])
+
+  if (authError) return <Shell {...theme}><Failure message="Could not read your sign-in session." retry={() => {
+    setAuthError(false)
+    setSession(undefined)
+    setRetry((value) => value + 1)
+  }} /></Shell>
+  if (session === undefined) return <Shell {...theme}><Loading label="Checking session…" /></Shell>
+  if (!session) return <Shell {...theme}><Routes>
+    <Route path="/sign-in" element={<Account client={client} />} />
+    <Route path="*" element={<Navigate to="/sign-in" replace />} />
+  </Routes></Shell>
+  return <Routes>
+    <Route path="/reset-password" element={<Shell {...theme}><ResetPassword client={client} onDone={() => navigate('/dashboard', { replace: true })} /></Shell>} />
+    <Route path="*" element={<SignedIn key={session.user.id} client={client} {...theme} />} />
+  </Routes>
+}
+
+export function Studio(props: ThemeProps & { client: SupabaseClient }) {
+  return <BrowserRouter><StudioRoutes {...props} /></BrowserRouter>
+}
