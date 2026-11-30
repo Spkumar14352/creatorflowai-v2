@@ -7,7 +7,5 @@ export const supabaseConfig = readSupabaseConfig(
 )
 
 export const supabase = supabaseConfig.status === 'configured'
-  ? createClient(supabaseConfig.url, supabaseConfig.publishableKey, {
-      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-    })
+  ? createClient(supabaseConfig.url, supabaseConfig.publishableKey)
   : null

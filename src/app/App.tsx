@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { supabase } from '../lib/supabase/client'
 import { FoundationPage } from '../features/foundation/FoundationPage'
 import {
   appearanceKey, applyAppearance, defaultAppearance, readAppearance,
   type Appearance,
 } from './appearance'
+
+const Studio = lazy(() => import('../features/studio/Studio').then(({ Studio }) => ({ default: Studio })))
 
 export function App() {
   const [appearance, setAppearance] = useState(() => {
@@ -31,5 +34,8 @@ export function App() {
     }
   }
 
+  if (supabase) return <Suspense fallback={<p className="p-6" role="status">Loading studio…</p>}>
+    <Studio client={supabase} appearance={appearance} onAppearanceChange={changeAppearance} />
+  </Suspense>
   return <FoundationPage appearance={appearance} onAppearanceChange={changeAppearance} />
 }

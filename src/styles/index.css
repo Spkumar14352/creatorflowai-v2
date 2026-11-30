@@ -25,3 +25,64 @@
     outline-offset: 3px;
   }
 }
+
+@layer components {
+  .studio-panel {
+    @apply min-w-0 rounded-card border border-line bg-panel p-5;
+  }
+
+  #studio-main h1 {
+    @apply break-words font-heading text-3xl font-extrabold tracking-tight sm:text-4xl;
+  }
+
+  #studio-main h2 {
+    @apply font-heading text-lg font-bold;
+  }
+
+  .studio-panel label {
+    @apply block text-sm font-medium;
+  }
+
+  .studio-control,
+  .studio-panel input:not([type="radio"]),
+  .studio-panel textarea,
+  .studio-panel select {
+    @apply min-w-0 rounded-control border border-line bg-raised px-3 py-2 text-sm;
+  }
+
+  .studio-panel input:not([type="radio"]),
+  .studio-panel textarea,
+  .studio-panel select {
+    @apply mt-1 block w-full;
+  }
+
+  .studio-panel .studio-option {
+    @apply flex cursor-pointer items-center gap-2 rounded-control border border-line px-3 py-3 has-checked:border-accent has-checked:bg-raised;
+  }
+
+  .studio-option input {
+    accent-color: var(--cfa-primary);
+  }
+
+  .studio-primary,
+  .studio-secondary,
+  .studio-nav {
+    @apply inline-flex items-center justify-center rounded-control px-4 py-2 text-sm font-semibold hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .studio-primary {
+    @apply bg-brand text-white;
+  }
+
+  .studio-secondary {
+    @apply border border-line bg-raised;
+  }
+
+  .studio-link {
+    @apply w-fit font-medium text-accent hover:underline;
+  }
+
+  .studio-nav {
+    @apply justify-start text-muted hover:bg-raised aria-[current=page]:bg-raised aria-[current=page]:text-accent;
+  }
+}

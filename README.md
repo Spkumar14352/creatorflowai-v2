@@ -2,7 +2,7 @@
 
 From idea to ready-to-publish content.
 
-This checkout is the Phase 0 foundation. The root page exposes the adaptive appearance picker and local Supabase configuration status.
+This checkout contains the Phase 1 studio foundation. With a configured Supabase project it opens the authenticated studio. Without configuration it shows setup status.
 
 ## Develop locally
 
@@ -20,8 +20,8 @@ Open the local address printed by Vite. `npm run check` runs ESLint, Vitest, Typ
 
 1. Create a dedicated V2 project in Supabase. In the project's **Connect** dialog or API settings, copy its project URL and its **publishable** key.
 2. Copy `.env.example` to `.env.local` and populate `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Use the HTTPS project origin and the `sb_publishable_` key. Keep secret keys, service-role credentials, and database passwords in trusted server environments. Vite embeds browser variables in the build.
-3. Restart Vite, or rebuild the app if serving a production build. The home page reports **Configured locally** after initializing the client. Live verification requires the new project and a separate request to it.
-4. Read the [Phase 1 SQL review](docs/PHASE_0.md#phase-1-migration-review) before using SQL Editor. Wait for Phase 0 approval and use the dedicated staging project.
+3. Restart Vite, or rebuild the app if serving a production build. The sign-in page appears after the browser initializes the client. Live verification requires the new project and a separate request to it.
+4. Follow the [Phase 1 staging setup](docs/PHASE_1.md) for the manual migrations, Auth redirects, and acceptance tests.
 
 ## References
 
