@@ -1,0 +1,24 @@
+# Phase 2 prerequisite and migration review
+
+The repository baseline at `0908c53` contains the Phase 0 shell, adaptive design tokens, public Supabase configuration, and the Phase 1 SQL file. There is no Phase 1 application code for Auth, workspace or brand onboarding, the dashboard, project creation, or the Projects Workspace. A live staging connection and tenant isolation are unverified. Phase 2 server and UI work depend on the authenticated project and brand context from Phase 1.
+
+## SQL compatibility
+
+[202611290002_video_and_media.sql](../supabase/migrations/202611290002_video_and_media.sql) is the unmodified Part 02 migration. Its 80 statements parse as PostgreSQL. Its statements match the Phase 2 section of the combined handoff. The preceding standalone Phase 1 transaction also matches its combined counterpart.
+
+The Phase 2 foreign keys reference Phase 1's `brands`, `projects` and `provider_models`. The Phase 1 `(brand_id, id)` uniqueness on projects supports the composite project references. Phase 2 also relies on Supabase Auth and Storage and on Phase 1's `cfa_can_read_brand` function. That helper checks both brand and workspace membership. Each of the 11 new tables enables RLS, revokes client writes, and grants authenticated reads through brand-scoped policies. These are static findings. SQL execution and tenant isolation tests against Supabase are pending.
+
+| Area | What the schema provides | What the service must enforce |
+| --- | --- | --- |
+| Storage | Private `cfa-private-media` bucket, unique version paths and a brand-prefix check. The migration adds no client object policies. | Authorize uploads and short-lived signed downloads on the server. Verify existing Storage policies, full object paths, content type, size and checksum. Use new immutable paths for every version. |
+| Asset versions | Same-brand parent reference and unique per-asset version numbers. | Require the parent to belong to the same asset, prevent cycles, and protect previously accepted bytes and metadata. |
+| Blueprint versions | Per-project versions and hashes, review fields, ordered scenes, and same-project foreign keys. | Freeze reviewed snapshots. Require generation to use an explicit reviewed version and verify that each requested scene exists in that version. Job references to blueprint and scene are nullable and independent. |
+| Jobs and retries | Job idempotency key, attempts, events, status constraints and an output requirement for completed jobs. | Use one shared service with transactional job claims and idempotent transitions. Reconcile ambiguous provider outcomes before retrying. The migration defines no dependency graph, queue claim mechanism, or provider idempotency contract. |
+| Credits and provider models | Phase 1 supplies server-only ledger, account, model and pricing tables. | Bind reservations and settlements to jobs via a reviewed transactional design. Lock the account, use a stable idempotency key per financial operation, and reconcile actual costs before releasing or retrying. |
+| Timeline and export | Per-project timeline versions, same-brand reusable masters, and export pointers to a timeline and output. | Validate project usage, renderer capability and artifact checksums. Preserve immutable timeline settings and output bytes for future approval. Reuse raw visual masters across language layers. |
+
+## Manual execution gate
+
+Hold Phase 2 SQL until Phase 1 is available, the dedicated V2 staging project's Phase 1 schema is confirmed, and the staging migration is approved. Check that version `202611290002` has not been applied and that the storage bucket ID is available. Paste only [the standalone Phase 2 file](../supabase/migrations/202611290002_video_and_media.sql) into that project's SQL Editor and run it once. The file wraps the changes in a transaction. Record the version and outcome. If execution fails, capture the first error and stop. Keep the combined SQL file out of the manual migration sequence.
+
+After execution, verify all 11 tables and the private bucket. Test reads with same-brand, other-brand, and revoked-membership users. Check direct client write denial and protected object access before wiring any provider or renderer. The bundled full-install catalog checks do not cover these runtime behaviors.
