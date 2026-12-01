@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Project } from '../studio/data'
 import { formats } from '../studio/data'
+import { publishingStates } from '../publishing/metadata'
 import { addDays, daysFor, localParts, toInstant } from './dates'
 
 type Item = { id: string; title: string; description: string; platform: string | null; content_format: string | null; project_id: string | null
@@ -24,6 +25,7 @@ export function Planner({ client, brandId, projects }: { client: SupabaseClient;
   const [date,setDate] = useState(() => localParts(new Date(),defaultZone).slice(0,10))
   const [view,setView] = useState<'month'|'week'|'list'|'inbox'>('month')
   const [items,setItems] = useState<Item[] | null>(null)
+  const [publishing,setPublishing] = useState<Record<string,string>>({})
   const [campaigns,setCampaigns] = useState<Campaign[]>([])
   const [draft,setDraft] = useState(() => empty(defaultZone))
   const [campaign,setCampaign] = useState(emptyCampaign)
@@ -45,11 +47,18 @@ export function Planner({ client, brandId, projects }: { client: SupabaseClient;
         .overrideTypes<Item[],{merge:false}>(),
       client.from('campaigns').select('id,name,objective,starts_on,ends_on,archived_at')
         .eq('brand_id',brandId).order('name').abortSignal(controller.signal).overrideTypes<Campaign[],{merge:false}>(),
-    ]).then(([events, groups]) => {
+      client.from('publishing_jobs').select('planner_item_id,status').eq('brand_id',brandId)
+        .not('planner_item_id','is',null).order('created_at',{ascending:false}).limit(300).abortSignal(controller.signal),
+    ]).then(([events, groups, jobs]) => {
       if (controller.signal.aborted) return
       if (events.error || groups.error) setError('Could not load planning records. Confirm the migration and retry.')
       else {
         setItems(events.data)
+        const latest:Record<string,string> = {}
+        for(const job of jobs.data??[]) {
+          if(job.planner_item_id && !latest[job.planner_item_id]) latest[job.planner_item_id]=job.status
+        }
+        setPublishing(latest)
         setCampaigns(groups.data)
       }
     }, () => { if (!controller.signal.aborted) setError('Could not load planning records.') })
@@ -171,6 +180,9 @@ export function Planner({ client, brandId, projects }: { client: SupabaseClient;
       <div className="grid min-w-0 gap-4">
         <form className="studio-panel grid gap-3" onSubmit={save}>
           <h2>Planning details</h2>
+          {draft.project_id&&draft.id&&items?.some((item)=>item.id===draft.id)&&<Link className="studio-link"
+            to={`/publishing?planner=${encodeURIComponent(draft.id)}`}>Open social publishing</Link>}
+          {publishing[draft.id]&&<p className="text-sm text-muted">Publishing status · {publishingStates[publishing[draft.id]]??publishing[draft.id]}</p>}
           {draft.project_id&&<Link className="studio-link" to={`/approvals?project=${encodeURIComponent(draft.project_id)}`}>Open project approvals</Link>}
           <fieldset className="grid gap-3" disabled={busy||Boolean(published)}>
             <label>Content title<input required maxLength={160} value={draft.title} onChange={(e)=>setDraft({...draft,title:e.target.value})} /></label>

@@ -20,3 +20,5 @@ The order deliberately brings Media Library, Render Queue and Export Center forw
 - Verify light/dark/system, keyboard focus, loading, empty/error/retry states; test auth and tenant isolation.
 - Identify implemented, beta, proposed, unavailable and unverified features; no fabricated usage or pricing.
 - Use branches `phase/01-foundation` etc.; merge only after user approval. Keep current legacy app untouched.
+
+Phase 5B implements YouTube authorization, exact-approved export scheduling and worker reconciliation. Live staging acceptance is pending and other platforms remain disabled. [Phase 5B setup](PHASE_5B.md)

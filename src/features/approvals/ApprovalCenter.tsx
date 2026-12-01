@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { YoutubeReviewFields, blankYoutube, youtubeMetadata } from './YoutubeReviewFields'
 import { getSources, type Source } from '../creative/data'
 import type { Project } from '../studio/data'
 import { checks,decisionState,loadReviews,orderedDecisions,timeLabel,verifiedPreview,
@@ -63,6 +64,7 @@ function ExactPreview({client,brandId,item,onVerified,onTime,seek}:{client:Supab
 function ReviewDetails({client,brandId,review,all,reviewers,user,onRefresh,onRevise}:Scope&{
   review:Review;all:Review[];reviewers:Reviewer[];user:string;onRefresh:()=>void;onRevise:()=>void
 }) {
+  const youtube=review.reviewed_metadata.submitted?.youtube
   const [verified,setVerified]=useState(false)
   const [time,setTime]=useState(0)
   const [seek,setSeek]=useState<number|null>(null)
@@ -174,6 +176,12 @@ function ReviewDetails({client,brandId,review,all,reviewers,user,onRefresh,onRev
         <p className="whitespace-pre-wrap break-words text-sm">{review.reviewed_metadata.submitted?.description||'No submitted description.'}</p>
         <p className="whitespace-pre-wrap break-words text-sm"><strong>Licensing evidence</strong><br />
           {review.reviewed_metadata.submitted?.licensing||'No licensing evidence was provided.'}</p>
+        {youtube&&<dl className="grid gap-1 break-words rounded-card bg-raised p-3 text-sm">
+          <dt className="font-bold">YouTube settings</dt><dd>{youtube.title}</dd><dd className="whitespace-pre-wrap">{youtube.description}</dd>
+          <dd>Privacy {youtube.privacy} · Category {youtube.category}</dd>
+          <dd>Made for children {youtube.madeForKids?'Yes':'No'} · Synthetic content {youtube.synthetic?'Yes':'No'}</dd>
+          {youtube.tags.length>0&&<dd>Tags {youtube.tags.join(', ')}</dd>}
+        </dl>}
         {problem&&<p role="alert">{problem}</p>}
         {eligible&&state==='pending'&&<>
           <fieldset className="grid gap-2" disabled={busy}>
@@ -214,6 +222,8 @@ export function ApprovalCenter({client,brandId,projects}:Scope&{projects:Project
   const [data,setData]=useState<Awaited<ReturnType<typeof loadReviews>>|null>(null)
   const [sources,setSources]=useState<Source[]>([])
   const [form,setForm]=useState(()=>empty(params.get('project')??'',params.get('export')??'',params.get('asset')??''))
+  const [withYoutube,setWithYoutube]=useState(params.get('youtube')==='1')
+  const [youtubeForm,setYoutubeForm]=useState(blankYoutube)
   const [formOpen,setFormOpen]=useState(()=>Boolean(params.get('export')||params.get('asset')))
   const [selected,setSelected]=useState(params.get('review')??'')
   const [filter,setFilter]=useState('all')
@@ -244,10 +254,13 @@ export function ApprovalCenter({client,brandId,projects}:Scope&{projects:Project
 
   function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    let youtube
+    try { if(withYoutube&&form.kind==='export')youtube=youtubeMetadata(youtubeForm) }
+    catch(failure){setError(failure instanceof Error?failure.message:'Invalid YouTube settings.');return}
     const body={p_brand:brandId,p_export:form.kind==='export'?form.exportId||null:null,
       p_asset:form.kind==='asset'?form.assetId||null:null,p_project:form.project||null,
       p_reviewer:form.reviewer||null,p_predecessor:form.predecessor||null,
-      p_metadata:{title:form.title,description:form.description,licensing:form.licensing}}
+      p_metadata:{title:form.title,description:form.description,licensing:form.licensing,...(youtube&&{youtube})}}
     const signature=JSON.stringify(body)
     if(request.current?.key!==signature)request.current={key:signature,id:crypto.randomUUID()}
     setBusy(true);setError('')
@@ -255,7 +268,7 @@ export function ApprovalCenter({client,brandId,projects}:Scope&{projects:Project
       if(error||!data) setError(error?.code==='42501'?'Your brand role cannot submit reviews.'
         :'Could not submit this request. Choose a verified artifact, an active project, and an eligible reviewer.')
       else {
-        setSelected(String(data));setFormOpen(false);setForm(empty());request.current=null;refresh()
+        setSelected(String(data));setFormOpen(false);setForm(empty());setWithYoutube(false);setYoutubeForm(blankYoutube);request.current=null;refresh()
       }
     },()=>setError('The request could not be confirmed. Retry using the same inputs.')).then(()=>setBusy(false))
   }
@@ -266,7 +279,7 @@ export function ApprovalCenter({client,brandId,projects}:Scope&{projects:Project
     &&(titleOf(row)+' '+nameFor(row.exports?.project_id)).toLowerCase().includes(search.trim().toLowerCase()))
   return <div className="grid min-w-0 gap-5">
     <header className="flex flex-wrap items-center justify-between gap-4"><h1>Approval Center</h1>
-      <button className="studio-primary" onClick={()=>{setForm(empty(params.get('project')??''));setFormOpen(!formOpen)}}>
+      <button className="studio-primary" onClick={()=>{setForm(empty(params.get('project')??''));setWithYoutube(false);setYoutubeForm(blankYoutube);setFormOpen(!formOpen)}}>
         {formOpen?'Close form':'Submit for review'}
       </button></header>
     {error&&<p className="studio-panel" role="alert">{error} <button className="studio-link" onClick={()=>{setError('');refresh()}}>Retry loading</button></p>}
@@ -299,6 +312,10 @@ export function ApprovalCenter({client,brandId,projects}:Scope&{projects:Project
           onChange={(event)=>setForm({...form,description:event.target.value})} /></label>
         <label>Licensing evidence<textarea rows={3} maxLength={7000} value={form.licensing}
           onChange={(event)=>setForm({...form,licensing:event.target.value})} /></label>
+        {form.kind==='export'&&<label className="studio-option"><input type="checkbox" checked={withYoutube}
+          onChange={(e)=>setWithYoutube(e.target.checked)} />Review YouTube publishing metadata</label>}
+        {form.kind==='export'&&withYoutube&&<YoutubeReviewFields value={youtubeForm} onChange={setYoutubeForm}
+          client={client} brand={brandId} project={data.exports.find((item)=>item.id===form.exportId)?.project_id??form.project} />}
       </fieldset>
       <button className="studio-primary w-fit" disabled={busy}>{busy?'Submitting…':'Create review request'}</button>
     </form>}

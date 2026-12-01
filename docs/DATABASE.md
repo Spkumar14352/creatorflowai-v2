@@ -23,3 +23,5 @@ In a properly initialized and linked NEW staging project, use `supabase db push`
 - Build secure RLS integration tests using distinct users/brands and revocation, all client mutations denied, private storage access, admin role tests, concurrent credit spend and duplicate webhook/job tests. No SQL was executed against a real PostgreSQL/Supabase database in this handoff.
 - JSON fields are flexible starting contracts. Do not put credentials or sensitive raw diagnostic data in client-readable JSON; add payload validation, indexes, constraints and retention policies as implementation evolves.
 - No application backend, payments, provider calls, Auth onboarding, rendering, storage uploads, scheduler or audit event writer is implemented by SQL alone.
+
+Phase 5B adds `202612010005_phase_5_social_publishing.sql` after Phase 5A. Run the [read-only preflight](../supabase/tests/publishing_preflight.sql) before making staging changes. Follow the [manual migration and verification steps](PHASE_5B.md).
