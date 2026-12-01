@@ -79,6 +79,10 @@ function CatalogRows({ client, brandId, catalog, refresh }: {
               className="studio-secondary" disabled={downloading !== null} onClick={() => {
                 if (row.asset_versions) void download(row.asset_versions)
               }}>{'job_type' in row ? 'Download job output' : 'Download export'}</button>}
+            {'asset_versions' in row && row.asset_versions && ['verified','completed'].includes(row.status) &&
+              <Link className="studio-secondary" to={'job_type' in row
+                ? `/approvals?asset=${encodeURIComponent(row.asset_versions.id)}&project=${encodeURIComponent(row.project_id)}`
+                : `/approvals?export=${encodeURIComponent(row.id)}`}>Submit for review</Link>}
             {'name' in row && <button className="studio-secondary" aria-expanded={expanded === row.id}
               aria-label={`Versions for ${row.name}`} onClick={() => setExpanded(expanded === row.id ? null : row.id)}>Versions</button>}
           </div>

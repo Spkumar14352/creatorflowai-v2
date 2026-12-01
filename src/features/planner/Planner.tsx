@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Project } from '../studio/data'
 import { formats } from '../studio/data'
@@ -171,6 +171,7 @@ export function Planner({ client, brandId, projects }: { client: SupabaseClient;
       <div className="grid min-w-0 gap-4">
         <form className="studio-panel grid gap-3" onSubmit={save}>
           <h2>Planning details</h2>
+          {draft.project_id&&<Link className="studio-link" to={`/approvals?project=${encodeURIComponent(draft.project_id)}`}>Open project approvals</Link>}
           <fieldset className="grid gap-3" disabled={busy||Boolean(published)}>
             <label>Content title<input required maxLength={160} value={draft.title} onChange={(e)=>setDraft({...draft,title:e.target.value})} /></label>
             <label>Description<textarea rows={3} value={draft.description} onChange={(e)=>setDraft({...draft,description:e.target.value})} /></label>
