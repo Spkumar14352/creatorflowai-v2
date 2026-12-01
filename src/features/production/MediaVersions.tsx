@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { MediaUpload } from './MediaUpload'
 import { loadVersions, requestMediaDownload, versionsPerPage, type MediaVersion } from './media'
@@ -83,10 +84,11 @@ export function MediaVersions({ client, brandId, assetId }: {
             {' · '}<time dateTime={version.created_at}>{dateFormat.format(new Date(version.created_at))}</time>
           </p>
         </div>
-        {version.verified_at ? <button className="studio-secondary" disabled={downloading !== null}
+        {version.verified_at ? <div className="flex flex-wrap gap-2"><button className="studio-secondary" disabled={downloading !== null}
           aria-label={`Download version ${version.version_no}`} onClick={() => void download(version.id)}>
           {downloading === version.id ? 'Authorizing…' : 'Download'}
-        </button> : <p className="text-sm text-muted">Awaiting verification</p>}
+        </button><Link className="studio-secondary" to={`/approvals?asset=${encodeURIComponent(version.id)}`}>Submit version for review</Link>
+        </div> : <p className="text-sm text-muted">Awaiting verification</p>}
       </li>)}
     </ul>
     {error && <p role="alert" className="my-2">{error}</p>}

@@ -246,6 +246,7 @@ export function CreativeStudio({ client, brandId, projectId, projectName, kind }
         {(kind === 'thumbnail' || kind === 'carousel') && <Link className="studio-secondary"
           to={`/projects/${projectId}/research`}>Project research</Link>}
         <Link className="studio-secondary" to="/media">Media Library</Link>
+        <Link className="studio-secondary" to={`/approvals?project=${encodeURIComponent(projectId)}`}>Approval Center</Link>
       </div>
     </header>
     {error && <p className="studio-panel" role="alert">{error}</p>}

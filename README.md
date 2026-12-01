@@ -21,9 +21,10 @@ With a configured Supabase project the application opens the authenticated studi
 | Research & SEO | Batch 4A provides saved research versions, citations, project-linked SEO packages, and browser JSON export. Optional Wikimedia discovery needs staging configuration. |
 | AI Assistant | Owner-scoped conversations, manual drafts, nine explicit handoffs, and an opt-in OpenAI worker using shared credits. Live provider verification is pending. |
 | Content Planner | Brand-scoped month/week/list/inbox planning, campaigns, time zone conversion, recurrence and rescheduling. Hosted verification is pending. |
-| Phase 5 | Outside this batch. |
+| Approval Center | Batch 5A exact-version reviews, private checksum preview, feedback, human decisions, and resubmission. Hosted verification is pending. |
+| Social Publishing, Agent Manager and Analytics | Later Phase 5 batches. |
 
-See the [Phase 4 Assistant and Planner guide](docs/PHASE_4BCD.md) for manual schema and staging checks. See the [Batch 4A guide](docs/PHASE_4A.md) for research setup and verification. See the [Batch B guide](docs/BATCH_B.md) for Phase 3 staging, capabilities, and limits. See the [Batch A guide](docs/BATCH_A.md) for the read-only Supabase preflight, migrations, provider configuration, worker commands and staging acceptance checks.
+See the [Phase 5A Approval Center guide](docs/PHASE_5A.md) for staging prerequisites and manual SQL. See the [Phase 4 Assistant and Planner guide](docs/PHASE_4BCD.md) for manual schema and staging checks. See the [Batch 4A guide](docs/PHASE_4A.md) for research setup and verification. See the [Batch B guide](docs/BATCH_B.md) for Phase 3 staging, capabilities, and limits. See the [Batch A guide](docs/BATCH_A.md) for the read-only Supabase preflight, migrations, provider configuration, worker commands and staging acceptance checks.
 
 ## Develop locally
 
