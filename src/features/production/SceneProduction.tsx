@@ -88,7 +88,10 @@ export function SceneProduction({ projectName, documentary, ...scope }: Scope & 
         <h1 className="mt-2">{documentary ? 'Documentary Studio' : 'AI Video Studio'}</h1>
         <p className="mt-2 break-words text-sm text-muted">{projectName}</p>
       </div>
-      <Link className="studio-secondary" to={`/projects/${projectId}/storyboard`}>Open storyboard</Link>
+      <div className="flex flex-wrap gap-2">
+        <Link className="studio-secondary" to={`/projects/${projectId}/research`}>Project research</Link>
+        <Link className="studio-secondary" to={`/projects/${projectId}/storyboard`}>Open storyboard</Link>
+      </div>
     </header>
     {error && <p className="studio-panel" role="alert">{error}</p>}
     {!data && !error && <p className="studio-panel" role="status">Loading production options…</p>}
