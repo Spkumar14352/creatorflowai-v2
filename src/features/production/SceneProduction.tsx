@@ -90,6 +90,7 @@ export function SceneProduction({ projectName, documentary, ...scope }: Scope & 
       </div>
       <div className="flex flex-wrap gap-2">
         <Link className="studio-secondary" to={`/projects/${projectId}/research`}>Project research</Link>
+        <Link className="studio-secondary" to={`/assistant?project=${encodeURIComponent(projectId)}`}>Prepare a script</Link>
         <Link className="studio-secondary" to={`/projects/${projectId}/storyboard`}>Open storyboard</Link>
       </div>
     </header>

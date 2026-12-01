@@ -58,12 +58,19 @@ export async function getBrandVersions(client: SupabaseClient, brandId: string, 
   return data
 }
 
-export async function getDrafts(client: SupabaseClient, brandId: string, projectId: string, kind: StudioKind, signal: AbortSignal) {
+export async function getDrafts(client: SupabaseClient, brandId: string, projectId: string, kind: StudioKind, signal: AbortSignal, pinned = '') {
   const { data, error } = await client.from('studio_drafts').select('id,version_no,configuration,brand_version_id')
     .eq('brand_id', brandId).eq('project_id', projectId).eq('studio', kind)
     .order('version_no', { ascending: false }).limit(50).abortSignal(signal)
     .overrideTypes<DraftVersion[], { merge: false }>()
   if (error) throw new Error('Could not load creative drafts. Check the staging migration.')
+  if (pinned && !data.some((item) => item.id === pinned)) {
+    const exact = await client.from('studio_drafts').select('id,version_no,configuration,brand_version_id')
+      .eq('brand_id', brandId).eq('project_id', projectId).eq('studio', kind).eq('id', pinned)
+      .abortSignal(signal).maybeSingle().overrideTypes<DraftVersion, { merge: false }>()
+    if (exact.error || !exact.data) throw new Error('The exact creative version is unavailable.')
+    data.push(exact.data)
+  }
   return data
 }
 

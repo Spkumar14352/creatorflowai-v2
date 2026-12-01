@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { appearances, readAppearance, type Appearance } from '../../app/appearance'
+import { Assistant } from '../assistant/Assistant'
+import { Planner } from '../planner/Planner'
 import { ProjectResearch } from '../research/ResearchStudio'
 import { BrandKit } from '../creative/BrandKit'
 import { CreativeStudio } from '../creative/CreativeStudio'
@@ -174,6 +176,8 @@ function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand
     <Route path="/projects/:projectId/timeline" element={<ProductionEditor editor="timeline" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/production" element={<ProductionEditor editor="production" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/creative/:kind" element={<ProductionEditor editor="creative" client={client} brand={brand} projects={projects.data.projects} />} />
+    <Route path="/assistant" element={<Assistant client={client} brandId={brand.id} projects={projects.data.projects} />} />
+    <Route path="/planner" element={<Planner client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/research" element={<ProjectResearch client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/research" element={<ProjectResearch client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId" element={<ProjectRoute brand={brand.name} library={projects.data} organize={organize}
@@ -239,6 +243,8 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
         <NavLink className="studio-nav" to="/projects">Projects</NavLink>
         <NavLink className="studio-nav" to="/brand-kit">Brand Kit</NavLink>
         <NavLink className="studio-nav" to="/research">Research &amp; SEO</NavLink>
+        <NavLink className="studio-nav" to="/assistant">AI Assistant</NavLink>
+        <NavLink className="studio-nav" to="/planner">Content Planner</NavLink>
         {productionRoutes.map(([section, entry]) => <NavLink className="studio-nav" key={section} to={entry.path}>{entry.label}</NavLink>)}
       </nav>
     </>}

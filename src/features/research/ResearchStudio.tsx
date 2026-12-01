@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js'
 import type { Project } from '../studio/data'
 import { blankDraft, blankSource, fromVersion, loadResearch, researchFields, seoFields, seoFile, sourceUrl,
@@ -23,6 +23,8 @@ export function ProjectResearch(props: Props) {
 }
 
 function ResearchStudio({ client, brandId, projectId, projects }: Props & { projectId: string }) {
+  const [params] = useSearchParams()
+  const pinned = params.get('version') ?? ''
   const [draft, setDraft] = useState(() => blankDraft(projectId))
   const [base, setBase] = useState<Version | null>(null)
   const [history, setHistory] = useState<Version[]>([])
@@ -44,9 +46,17 @@ function ResearchStudio({ client, brandId, projectId, projects }: Props & { proj
 
   useEffect(() => {
     const controller = new AbortController()
-    void loadResearch(client, brandId, projectId, controller.signal, historyPage).then((rows) => {
+    void loadResearch(client, brandId, projectId, controller.signal, historyPage, reload === 0 ? pinned : '').then((rows) => {
       if (!controller.signal.aborted) {
         setHistory(rows)
+        if (pinned && reload === 0) {
+          const exact = rows.find((row) => row.id === pinned)
+          if (exact) {
+            setBase(exact)
+            setDraft(fromVersion(exact))
+            setSection('seo')
+          }
+        }
         setLoading(false)
       }
     }, (failure: Error) => {
@@ -56,7 +66,7 @@ function ResearchStudio({ client, brandId, projectId, projects }: Props & { proj
       }
     })
     return () => controller.abort()
-  }, [brandId, client, historyPage, projectId, reload])
+  }, [brandId, client, historyPage, projectId, reload, pinned])
 
   useEffect(() => () => searchRequest.current?.abort(), [])
 
@@ -188,6 +198,8 @@ function ResearchStudio({ client, brandId, projectId, projects }: Props & { proj
       <div className="flex flex-wrap gap-2">
         <button className="studio-secondary" disabled={saving || draft.citations.length >= 20} onClick={() => addSource()}>Add source</button>
         <button className="studio-secondary" onClick={() => setSection('seo')}>SEO package</button>
+        {base && <Link className="studio-secondary"
+          to={`/assistant?research=${encodeURIComponent(base.id)}&project=${encodeURIComponent(base.project_id ?? '')}`}>Use saved research in Assistant</Link>}
       </div>
     </header>
     <form className="studio-panel" onSubmit={search}>

@@ -56,14 +56,20 @@ export function fromVersion(version: Version): Draft {
 }
 
 export async function loadResearch(client: SupabaseClient, brandId: string, projectId: string,
-  signal: AbortSignal, page = 0) {
-  const base = client.from('research_briefs').select(
-    'id,series_id,version_no,topic,language,project_id,recommendations,research_sources(url,title,retrieved_at,position,evidence),seo_packages(version_no,content)',
-  ).eq('brand_id', brandId)
+  signal: AbortSignal, page = 0, pinned = '') {
+  const columns = 'id,series_id,version_no,topic,language,project_id,recommendations,research_sources(url,title,retrieved_at,position,evidence),seo_packages(version_no,content)'
+  const base = client.from('research_briefs').select(columns).eq('brand_id', brandId)
   if (projectId) base.eq('project_id', projectId)
   const { data, error } = await base.order('created_at', { ascending: false }).order('id')
     .range(page * 30, page * 30 + 30).abortSignal(signal).overrideTypes<Version[], { merge: false }>()
   if (error) throw new Error('Could not load research history. Confirm the Batch 4A migration and retry.')
+  if (pinned && !data.some((item) => item.id === pinned)) {
+    const query = client.from('research_briefs').select(columns).eq('brand_id', brandId).eq('id', pinned)
+    if (projectId) query.eq('project_id', projectId)
+    const exact = await query.abortSignal(signal).maybeSingle().overrideTypes<Version, { merge: false }>()
+    if (exact.error || !exact.data) throw new Error('The exact research version is unavailable.')
+    data.unshift(exact.data)
+  }
   return data
 }
 
