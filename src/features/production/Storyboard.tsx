@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 type Scene = {
   key: string; chapter: string; description: string; durationMs: number
@@ -19,17 +19,26 @@ const emptyScene = (): Scene => ({
   videoPrompt: '', characters: '', narration: '', camera: '', lighting: '', motion: '',
 })
 
-async function readVersions({ client, brandId, projectId }: Scope, page: number, signal: AbortSignal) {
+async function readVersions({ client, brandId, projectId }: Scope, page: number, signal: AbortSignal, pinned: string) {
   const { data, error } = await client.from('blueprint_versions').select('id,version_no,blueprint,reviewed_at')
     .eq('brand_id', brandId).eq('project_id', projectId).order('version_no', { ascending: false })
     .range(0, page * 20).abortSignal(signal).overrideTypes<Version[], { merge: false }>()
   if (error) throw new Error('Could not load storyboard versions. Check the staging schema and retry.')
+  if (pinned && !data.some((row) => row.id === pinned)) {
+    const selected = await client.from('blueprint_versions').select('id,version_no,blueprint,reviewed_at')
+      .eq('brand_id', brandId).eq('project_id', projectId).eq('id', pinned).abortSignal(signal)
+      .maybeSingle().overrideTypes<Version, { merge: false }>()
+    if (selected.error || !selected.data) throw new Error('The exact storyboard version is unavailable.')
+    data.push(selected.data)
+  }
   if (data.some((row) => !Array.isArray(row.blueprint?.scenes))) throw new Error('This storyboard uses an unsupported format.')
   return data
 }
 
 export function Storyboard({ projectName, ...scope }: Scope & { projectName: string }) {
   const { client, brandId, projectId } = scope
+  const [params] = useSearchParams()
+  const pinned = params.get('version') ?? ''
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [scenes, setScenes] = useState<Scene[]>([])
   const [revision, setRevision] = useState(0)
@@ -44,18 +53,19 @@ export function Storyboard({ projectName, ...scope }: Scope & { projectName: str
 
   useEffect(() => {
     const controller = new AbortController()
-    void readVersions({ client, brandId, projectId }, page, controller.signal).then((data) => {
+    void readVersions({ client, brandId, projectId }, page, controller.signal, revision === 0 ? pinned : '').then((data) => {
       if (controller.signal.aborted) return
       setVersions(data)
       if (page === 1) {
-        setSelected(data[0]?.id ?? '')
-        setScenes(data[0]?.blueprint.scenes ?? [])
+        const version = (revision === 0 && pinned ? data.find((row) => row.id === pinned) : data[0])
+        setSelected(version?.id ?? '')
+        setScenes(version?.blueprint.scenes ?? [])
       }
     }, (failure: Error) => {
       if (!controller.signal.aborted) setError(failure.message)
     })
     return () => controller.abort()
-  }, [client, brandId, projectId, page, revision])
+  }, [client, brandId, projectId, page, revision, pinned])
 
   function refresh() {
     setPage(1)
@@ -114,7 +124,7 @@ export function Storyboard({ projectName, ...scope }: Scope & { projectName: str
           setSelected(version.id)
           setScenes(version.blueprint.scenes)
           setError('')
-        }}>{versions.slice(0, page * 20).map((version) => <option key={version.id} value={version.id}>
+        }}>{versions.filter((item, index) => index < page * 20 || item.id === selected).map((version) => <option key={version.id} value={version.id}>
           Version {version.version_no} · {version.reviewed_at ? 'Reviewed' : 'Draft'}
         </option>)}</select></label>}
         {versions.length > page * 20 && <button className="studio-secondary" disabled={busy} onClick={() => setPage(page + 1)}>Load older versions</button>}

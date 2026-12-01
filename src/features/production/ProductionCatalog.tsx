@@ -71,7 +71,7 @@ function CatalogRows({ client, brandId, catalog, refresh }: {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <time className="text-sm text-muted" dateTime={row.created_at}>{dateFormat.format(new Date(row.created_at))}</time>
-            {'job_type' in row && ['scene_video','image_generate','audio_narration'].includes(row.job_type) && row.status === 'queued' &&
+            {'job_type' in row && ['scene_video','image_generate','audio_narration','assistant_text'].includes(row.job_type) && row.status === 'queued' &&
               <button className="studio-secondary" disabled={cancelling !== null} onClick={() => void cancel(row.id)}>Cancel queued job</button>}
             {'job_type' in row && row.job_type === 'scene_video' && row.status === 'failed' && row.job_events?.some((event) => event.safe_details.retrySafe) &&
               <Link className="studio-secondary" to={`/projects/${row.project_id}/production?retry=${row.id}`}>Review retry</Link>}

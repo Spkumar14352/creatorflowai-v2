@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { CreativeOffers } from './CreativeOffers'
 import { MediaUpload } from '../production/MediaUpload'
 import { blankDraft, describeError, getBrandVersions, getDrafts, getPrivateMedia, getSources, newSlide, studioTitles,
@@ -24,6 +24,8 @@ function download(blob: Blob, filename: string) {
 export function CreativeStudio({ client, brandId, projectId, projectName, kind }: {
   client: SupabaseClient; brandId: string; projectId: string; projectName: string; kind: StudioKind
 }) {
+  const [params] = useSearchParams()
+  const pinned = params.get('version') ?? ''
   const [draft, setDraft] = useState(() => blankDraft(projectName))
   const [versions, setVersions] = useState<DraftVersion[] | null>(null)
   const [brands, setBrands] = useState<BrandVersion[]>([])
@@ -53,23 +55,24 @@ export function CreativeStudio({ client, brandId, projectId, projectName, kind }
 
   useEffect(() => {
     const controller = new AbortController()
-    void Promise.all([getDrafts(client, brandId, projectId, kind, controller.signal),
+    void Promise.all([getDrafts(client, brandId, projectId, kind, controller.signal, revision === 0 ? pinned : ''),
       getBrandVersions(client, brandId, controller.signal)]).then(([drafts, kits]) => {
       if (controller.signal.aborted) return
       setVersions(drafts)
       setBrands(kits)
-      setVersionId(drafts[0]?.id ?? '')
+      const exact = revision === 0 && pinned ? drafts.find((item) => item.id === pinned) : drafts[0]
+      setVersionId(exact?.id ?? '')
       const identity = kits[0]?.identity
       setDraft({ ...blankDraft(projectName),
         ...(!drafts.length && identity && (kind === 'thumbnail' || kind === 'carousel')
           ? { background: identity.background, foreground: identity.accent } : {}),
-        ...(drafts[0]?.configuration ?? {}),
+        ...(exact?.configuration ?? {}),
       })
-      setBrandVersion(drafts.length ? drafts[0].brand_version_id ?? '' : kits[0]?.id ?? '')
+      setBrandVersion(exact ? exact.brand_version_id ?? '' : kits[0]?.id ?? '')
       setSelectedSlide(0)
     }, (failure) => { if (!controller.signal.aborted) setError(describeError(failure)) })
     return () => controller.abort()
-  }, [client, brandId, projectId, kind, projectName, revision])
+  }, [client, brandId, projectId, kind, projectName, revision, pinned])
 
   useEffect(() => {
     const controller = new AbortController()
