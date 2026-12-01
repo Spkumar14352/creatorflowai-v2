@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { appearances, readAppearance, type Appearance } from '../../app/appearance'
+import { AgentManager } from '../agents/AgentManager'
 import { PublishingStudio } from '../publishing/PublishingStudio'
 import { ApprovalCenter } from '../approvals/ApprovalCenter'
 import { Assistant } from '../assistant/Assistant'
@@ -178,6 +179,7 @@ function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand
     <Route path="/projects/:projectId/timeline" element={<ProductionEditor editor="timeline" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/production" element={<ProductionEditor editor="production" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/creative/:kind" element={<ProductionEditor editor="creative" client={client} brand={brand} projects={projects.data.projects} />} />
+    <Route path="/agents" element={<AgentManager client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/publishing" element={<PublishingStudio client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/approvals" element={<ApprovalCenter client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/assistant" element={<Assistant client={client} brandId={brand.id} projects={projects.data.projects} />} />
@@ -251,6 +253,7 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
         <NavLink className="studio-nav" to="/planner">Content Planner</NavLink>
         <NavLink className="studio-nav" to="/approvals">Approval Center</NavLink>
         <NavLink className="studio-nav" to="/publishing">Social Publishing</NavLink>
+        <NavLink className="studio-nav" to="/agents">AI Agents</NavLink>
         {productionRoutes.map(([section, entry]) => <NavLink className="studio-nav" key={section} to={entry.path}>{entry.label}</NavLink>)}
       </nav>
     </>}
