@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { appearances, readAppearance, type Appearance } from '../../app/appearance'
+import { ProjectResearch } from '../research/ResearchStudio'
 import { BrandKit } from '../creative/BrandKit'
 import { CreativeStudio } from '../creative/CreativeStudio'
 import { studioTitles, type StudioKind } from '../creative/data'
@@ -88,6 +89,7 @@ function ProjectRoute({ brand, library, save, archive, organize }: {
       <NavLink className="studio-secondary w-fit" to={`/projects/${project.id}/production`}>
         {project.content_type === 'documentary' ? 'Documentary Studio' : 'AI Video Studio'}
       </NavLink>
+      <NavLink className="studio-secondary w-fit" to={`/projects/${project.id}/research`}>Research &amp; SEO</NavLink>
       {(Object.entries(studioTitles) as [StudioKind, string][]).map(([kind, title]) => <NavLink key={kind} className="studio-secondary w-fit"
         to={`/projects/${project.id}/creative/${kind}`}>{title}</NavLink>)}
     </div>}
@@ -172,6 +174,8 @@ function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand
     <Route path="/projects/:projectId/timeline" element={<ProductionEditor editor="timeline" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/production" element={<ProductionEditor editor="production" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/creative/:kind" element={<ProductionEditor editor="creative" client={client} brand={brand} projects={projects.data.projects} />} />
+    <Route path="/research" element={<ProjectResearch client={client} brandId={brand.id} projects={projects.data.projects} />} />
+    <Route path="/projects/:projectId/research" element={<ProjectResearch client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId" element={<ProjectRoute brand={brand.name} library={projects.data} organize={organize}
       save={(id, input) => save(input, id)} archive={archive} />} />
     <Route path="*" element={<Navigate to="/dashboard" replace />} />
@@ -234,6 +238,7 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
         <NavLink className="studio-nav" to="/dashboard">Dashboard</NavLink>
         <NavLink className="studio-nav" to="/projects">Projects</NavLink>
         <NavLink className="studio-nav" to="/brand-kit">Brand Kit</NavLink>
+        <NavLink className="studio-nav" to="/research">Research &amp; SEO</NavLink>
         {productionRoutes.map(([section, entry]) => <NavLink className="studio-nav" key={section} to={entry.path}>{entry.label}</NavLink>)}
       </nav>
     </>}

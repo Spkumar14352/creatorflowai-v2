@@ -2,7 +2,7 @@
 
 HTML prototypes are design references, not production screens. Open locally in a browser; do not expose them as authenticated app routes. Some earlier screenshots have known layout and accessibility limitations.
 
-Part 01 supplies modules 01–03. Parts 02A and 02B supply modules 04–07 and 16–18. Parts 03A and 03B supply modules 08–11 and 15. Entries without links identify references expected from subsequent packages.
+Part 01 supplies modules 01–03. Parts 02A and 02B supply modules 04–07 and 16–18. Parts 03A and 03B supply modules 08–11 and 15. Part 04 supplies modules 12–14. Entries without links identify references expected from subsequent packages.
 
 | Module | Prototype | Implementation phase |
 |---|---|---|
@@ -17,9 +17,9 @@ Part 01 supplies modules 01–03. Parts 02A and 02B supply modules 04–07 and 1
 | 09 — Thumbnail | [Prototype](../design/prototypes/CreatorFlowAI_Thumbnail_Studio.html) | 3 |
 | 10 — Carousel | [Prototype](../design/prototypes/CreatorFlowAI_Carousel_Studio.html) | 3 |
 | 11 — Audio | [Prototype](../design/prototypes/CreatorFlowAI_Audio_Studio.html) | 3 |
-| 12 — Research & SEO | `CreatorFlowAI_Research_SEO_Studio.html` | 4 |
-| 13 — AI Assistant | `CreatorFlowAI_AI_Assistant.html` | 4 |
-| 14 — Content Planner | `CreatorFlowAI_Content_Planner.html` | 4 |
+| 12 — Research & SEO | [Prototype](../design/prototypes/CreatorFlowAI_Research_SEO_Studio.html) | 4 |
+| 13 — AI Assistant | [Prototype](../design/prototypes/CreatorFlowAI_AI_Assistant.html) | 4 |
+| 14 — Content Planner | [Prototype](../design/prototypes/CreatorFlowAI_Content_Planner.html) | 4 |
 | 15 — Brand Kit | [Prototype](../design/prototypes/CreatorFlowAI_Brand_Kit.html) | 3 |
 | 16 — Media Library | [Prototype](../design/prototypes/CreatorFlowAI_Media_Library.html) | 2 |
 | 17 — Generation & Render Queue | [Prototype](../design/prototypes/CreatorFlowAI_Render_Queue.html) | 2 |

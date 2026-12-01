@@ -239,7 +239,11 @@ export function CreativeStudio({ client, brandId, projectId, projectName, kind }
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div><Link className="studio-link text-sm" to={`/projects/${projectId}`}>Back to project</Link>
         <h1 className="mt-2">{studioTitles[kind]}</h1><p className="mt-2 text-sm text-muted">{projectName}</p></div>
-      <Link className="studio-secondary" to="/media">Media Library</Link>
+      <div className="flex flex-wrap gap-2">
+        {(kind === 'thumbnail' || kind === 'carousel') && <Link className="studio-secondary"
+          to={`/projects/${projectId}/research`}>Project research</Link>}
+        <Link className="studio-secondary" to="/media">Media Library</Link>
+      </div>
     </header>
     {error && <p className="studio-panel" role="alert">{error}</p>}
     {message && <p className="text-sm text-accent" role="status">{message}</p>}
