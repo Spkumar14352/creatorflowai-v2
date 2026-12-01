@@ -54,3 +54,7 @@ Open the local address printed by Vite. `npm run check` runs ESLint, Vitest, Typ
 - [Original package README](docs/handoff/README.md)
 
 The original handoff describes the complete design package. This Part 01 delivery supplies Dashboard, Create Project and Projects Workspace prototypes, 13 screenshots, the standalone Phase 1 migration, the combined six-phase SQL reference and the post-install catalog checks. Treat references for later modules and standalone migrations as awaiting future deliveries. Build and deploy from `dist/`.
+
+### Phase 5B social publishing
+
+The Social Publishing Studio implements exact-approved YouTube drafts, scheduling, private resumable uploads, and processing reconciliation. YouTube requires live staging acceptance. Instagram, Facebook, TikTok and LinkedIn remain disabled. See the [Phase 5B setup and status](docs/PHASE_5B.md).

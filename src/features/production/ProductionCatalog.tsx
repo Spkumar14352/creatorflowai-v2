@@ -79,6 +79,8 @@ function CatalogRows({ client, brandId, catalog, refresh }: {
               className="studio-secondary" disabled={downloading !== null} onClick={() => {
                 if (row.asset_versions) void download(row.asset_versions)
               }}>{'job_type' in row ? 'Download job output' : 'Download export'}</button>}
+            {'export_type' in row && row.status==='verified' && row.export_type!=='review_asset'&&
+              <Link className="studio-secondary" to={`/publishing?export=${encodeURIComponent(row.id)}`}>Open publishing</Link>}
             {'asset_versions' in row && row.asset_versions && ['verified','completed'].includes(row.status) &&
               <Link className="studio-secondary" to={'job_type' in row
                 ? `/approvals?asset=${encodeURIComponent(row.asset_versions.id)}&project=${encodeURIComponent(row.project_id)}`

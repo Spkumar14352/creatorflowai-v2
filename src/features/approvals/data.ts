@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { YoutubeMetadata } from '../publishing/metadata'
 import { requestMediaDownload } from '../production/media'
 
 export const checks = {
@@ -16,7 +17,7 @@ export type Review = {
   id: string; export_id: string; created_at: string; assigned_reviewer_id: string | null; predecessor_id: string | null
   file_checksum: string | null; asset_versions: Artifact | null
   exports: { project_id: string; export_type: string } | null
-  reviewed_metadata: { submitted?: { title: string; description: string; licensing: string } }
+  reviewed_metadata: { submitted?: { title: string; description: string; licensing: string; youtube?: YoutubeMetadata } }
   review_decisions: Decision[]
 }
 export type Comment = { id: string; author_id: string | null; body: string; timestamp_ms: number | null; created_at: string }
@@ -52,8 +53,11 @@ export async function loadReviews(client: SupabaseClient, brand: string, signal:
 }
 
 export async function verifiedPreview(client: SupabaseClient, brand: string, item: Review, signal: AbortSignal) {
-  const artifact = item.asset_versions
-  if (!artifact || !item.file_checksum || !artifact.size_bytes || artifact.size_bytes>8*1024*1024) {
+  return verifiedArtifactBlob(client,brand,item.asset_versions,item.file_checksum,signal)
+}
+
+export async function verifiedArtifactBlob(client:SupabaseClient,brand:string,artifact:Artifact|null,checksum:string|null,signal:AbortSignal) {
+  if (!artifact || !checksum || !artifact.size_bytes || artifact.size_bytes>8*1024*1024) {
     throw new Error('This version cannot be verified for preview.')
   }
   const url = await requestMediaDownload(client, brand, artifact.asset_id, artifact.id, signal)
@@ -63,6 +67,6 @@ export async function verifiedPreview(client: SupabaseClient, brand: string, ite
   if (bytes.byteLength !== artifact.size_bytes) throw new Error('The file size differs from the review snapshot.')
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
     (byte)=>byte.toString(16).padStart(2,'0')).join('')
-  if (hash !== item.file_checksum) throw new Error('The checksum differs from the review snapshot.')
+  if (hash !== checksum) throw new Error('The checksum differs from the review snapshot.')
   return new Blob([bytes],{type:artifact.mime_type})
 }

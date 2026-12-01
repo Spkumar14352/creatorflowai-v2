@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.research-sources]
 verify_jwt = false
+
+[functions.publishing-oauth]
+verify_jwt = false
