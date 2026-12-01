@@ -58,3 +58,7 @@ The original handoff describes the complete design package. This Part 01 deliver
 ### Phase 5B social publishing
 
 The Social Publishing Studio implements exact-approved YouTube drafts, scheduling, private resumable uploads, and processing reconciliation. YouTube requires live staging acceptance. Instagram, Facebook, TikTok and LinkedIn remain disabled. See the [Phase 5B setup and status](docs/PHASE_5B.md).
+
+### Phase 5C AI Agent Manager
+
+The Agent Manager provides a 40-role catalog and durable, human-authorized workflow execution for zero-provider-credit production and export approval readiness reviews. Six production templates have explicit blocked steps where capabilities remain unavailable. Hosted staging acceptance is pending. See the [Phase 5C setup and readiness matrix](docs/PHASE_5C.md).

@@ -22,3 +22,5 @@ The order deliberately brings Media Library, Render Queue and Export Center forw
 - Use branches `phase/01-foundation` etc.; merge only after user approval. Keep current legacy app untouched.
 
 Phase 5B implements YouTube authorization, exact-approved export scheduling and worker reconciliation. Live staging acceptance is pending and other platforms remain disabled. [Phase 5B setup](PHASE_5B.md)
+
+Phase 5C implements two local deterministic workflows, its Agent Manager, and six production templates that stop at unsupported steps. Paid orchestration, provider adapters and hosted verification remain pending. [Phase 5C setup and readiness](PHASE_5C.md)
