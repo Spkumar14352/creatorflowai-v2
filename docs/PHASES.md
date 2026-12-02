@@ -30,3 +30,5 @@ Phase 5D adds YouTube analytics collection behind staging configuration, content
 Phase 6A adds a test-only INR credit-pack checkout and billing workspace using the existing ledger. Recurring subscriptions and live payments remain unavailable. [Phase 6A status](PHASE_6A.md)
 
 Phase 6B adds Settings, read-only provider authentication, versioned encrypted credentials and in-app notifications. Generation continues through existing verified offers. [Phase 6B setup](PHASE_6B.md)
+
+Phase 6C adds platform administration, scoped financial operations, workers, support and incidents. Live feature restrictions and staging gates remain in effect. [Phase 6C setup](PHASE_6C.md)
