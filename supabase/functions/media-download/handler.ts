@@ -1,5 +1,5 @@
 import {readJson} from '../_shared/request-body.ts'
-type VersionRequest = { brandId: string; assetId: string; versionId: string; mode?: 'preview' }
+type VersionRequest = { brandId: string; assetId: string; versionId: string; mode?: 'preview' | 'proxy' | 'poster' }
 type DownloadAccess = {
   authenticate: () => Promise<boolean>
   findVerifiedPath: (request: VersionRequest) => Promise<string | null>
@@ -13,7 +13,7 @@ function isVersionRequest(value: unknown): value is VersionRequest {
   return ['brandId', 'assetId', 'versionId'].every((key) => {
     const item = (value as Record<string, unknown>)[key]
     return typeof item === 'string' && uuid.test(item)
-  }) && (!('mode' in value) || value.mode === 'preview')
+  }) && (!('mode' in value) || ['preview','proxy','poster'].includes(String(value.mode)))
 }
 
 export function createDownloadHandler(origins: ReadonlySet<string>, accessFor: (token: string) => DownloadAccess) {
@@ -44,9 +44,10 @@ export function createDownloadHandler(origins: ReadonlySet<string>, accessFor: (
       const { brandId, assetId, versionId, mode } = input
       const path = await access.findVerifiedPath({ brandId, assetId, versionId, ...(mode && { mode }) })
       const prefix=[brandId,assetId,versionId].map((part)=>part.toLowerCase()).join('/')+'/'
-      if (!path || !path.startsWith(prefix) || !/^source\.(mp4|wav|png|jpe?g|webp)$/.test(path.slice(prefix.length)))
+      const allowed=mode==='proxy'?/^proxy\.mp4$/:mode==='poster'?/^poster\.png$/:/^source\.(mp4|wav|png|jpe?g|webp)$/
+      if (!path || !path.startsWith(prefix) || !allowed.test(path.slice(prefix.length)))
         return reply(404, { error: 'Media version is unavailable' })
-      const url = await access.sign(path, mode === 'preview')
+      const url = await access.sign(path, mode !== undefined)
       return url ? reply(200, { url }) : reply(502, { error: 'Could not sign the download' })
     } catch {
       return reply(502, { error: 'Could not authorize the download' })

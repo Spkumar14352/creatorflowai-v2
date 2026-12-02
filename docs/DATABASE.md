@@ -30,3 +30,5 @@ Phase 6A adds billing catalog, orders, test-workspace entitlement and payment re
 Phase 6B adds settings, private credential revisions and scoped notifications through `202612010009_phase_6_settings_integrations.sql`. Use the [read-only preflight](../supabase/tests/settings_preflight.sql) and [manual installation guide](PHASE_6B.md).
 
 Phase 6C extends platform administration through `202612010010_phase_6_admin_operations.sql`. Run the [read-only preflight](../supabase/tests/admin_preflight.sql) and follow the [manual migration and bootstrap guide](PHASE_6C.md).
+
+Phase 7B adds `202612020002_phase_7_advanced_media_rendering.sql` after the Phase 7A migration. Run the [media preflight](../supabase/tests/media_rendering_preflight.sql), then follow the [manual apply and staging gates](PHASE_7B.md). The migration leaves profile renders and workspace resumable upload policy disabled by default.

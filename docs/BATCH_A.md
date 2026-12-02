@@ -43,3 +43,5 @@ If a timeline render fails before the artifact is registered, resume only after 
 - Verify the provider returns an actual MP4 and the stored artifact and credit settlement match the approved job.
 - Use a saved multilingual timeline, render the MP4 in staging, and download it from Export Center. Confirm both language versions use the same raw master. Verify Telugu and Hindi text and check accessible features and the private download boundary.
 - This implementation covers reviewed-scene production in the two video studios. Documentary research automation, generative scripting, richer provider controls, mixed editing preview, and non-MP4 exports are still pending.
+
+Phase 7B retains the Batch A worker path for legacy jobs and adds leased, opt-in profile rendering through a separate claim command. See the [current profile and worker limits](PHASE_7B.md).

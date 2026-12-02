@@ -18,3 +18,10 @@ jobs:
       - run: npm run db:check
       - run: npm audit --audit-level=high
       - run: node scripts/security-artifacts.mjs
+      - name: Verify a real FFmpeg render and its private media derivatives
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core
+          export CFA_RENDER_FONT_TE="$(find /usr/share/fonts -iname 'NotoSansTelugu-Regular.ttf' -print -quit)"
+          npm run test:render
+          node scripts/tus-smoke.mjs

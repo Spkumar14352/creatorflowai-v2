@@ -76,4 +76,17 @@ describe('media-download authorization handler', () => {
     expect(sign).toHaveBeenCalledWith(objectPath, true)
   })
 
+  it('signs verified derivatives only for the explicit mode and exact version', async () => {
+    const {send,findVerifiedPath,sign}=fixture()
+    const request={...ids,mode:'proxy'}
+    const proxy=objectPath.replace('source.png','proxy.mp4')
+    findVerifiedPath.mockResolvedValue(proxy.replace(ids.versionId,'other'))
+    expect((await send(request)).status).toBe(404)
+    findVerifiedPath.mockResolvedValue(proxy)
+    expect((await send()).status).toBe(404)
+    expect(sign).not.toHaveBeenCalled()
+    expect((await send(request)).status).toBe(200)
+    expect(sign).toHaveBeenCalledWith(proxy,true)
+  })
+
 })

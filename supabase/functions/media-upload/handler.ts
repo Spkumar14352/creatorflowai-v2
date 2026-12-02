@@ -19,21 +19,23 @@ type UploadAccess = {
 }
 
 export class UploadError extends Error {
-  constructor(readonly status: 400 | 403 | 404 | 409 | 413 | 415, message: string) {
+  readonly status: 400 | 403 | 404 | 409 | 413 | 415
+  constructor(status: UploadError['status'], message: string) {
     super(message)
+    this.status=status
   }
 }
 
-export function detectMime(bytes: Uint8Array): Mime | null {
+export function detectMime(bytes: Uint8Array, fileBytes = bytes.length, tail = bytes): Mime | null {
   const prefix = (...values: number[]) => values.every((value, index) => bytes[index] === value)
   const has = (offset: number, value: string) => [...value].every((char, index) => bytes[offset + index] === char.charCodeAt(0))
   if (bytes.length < 12) return null
   if (prefix(137, 80, 78, 71, 13, 10, 26, 10) && has(12, 'IHDR')) return 'image/png'
-  if (prefix(255, 216, 255) && bytes.at(-2) === 255 && bytes.at(-1) === 217) return 'image/jpeg'
+  if (prefix(255, 216, 255) && tail.at(-2) === 255 && tail.at(-1) === 217) return 'image/jpeg'
   if (has(0, 'RIFF') && has(8, 'WEBP')) return 'image/webp'
   if (has(0, 'RIFF') && has(8, 'WAVE')) return 'audio/wav'
   if (has(4, 'ftyp') && new DataView(bytes.buffer, bytes.byteOffset).getUint32(0) >= 16 &&
-      new DataView(bytes.buffer, bytes.byteOffset).getUint32(0) <= bytes.length) return 'video/mp4'
+      new DataView(bytes.buffer, bytes.byteOffset).getUint32(0) <= fileBytes) return 'video/mp4'
   return null
 }
 

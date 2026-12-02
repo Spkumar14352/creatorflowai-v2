@@ -21,6 +21,7 @@ export function MediaVersions({ client, brandId, assetId }: {
   const [page, setPage] = useState(0)
   const [retry, setRetry] = useState(0)
   const [downloading, setDownloading] = useState<string | null>(null)
+  const [preview,setPreview]=useState<{id:string;url:string}|null>(null)
   const [error, setError] = useState('')
   const pendingDownload = useRef<AbortController | null>(null)
 
@@ -36,14 +37,17 @@ export function MediaVersions({ client, brandId, assetId }: {
     return () => request.abort()
   }, [client, brandId, assetId, page, retry])
 
-  async function download(versionId: string) {
+  async function download(versionId: string, mode?: 'preview'|'proxy') {
     setError('')
     setDownloading(versionId)
     const request = new AbortController()
     pendingDownload.current = request
     try {
-      const url = await requestMediaDownload(client, brandId, assetId, versionId, request.signal)
-      if (!request.signal.aborted) window.location.assign(url)
+      const url = await requestMediaDownload(client, brandId, assetId, versionId, request.signal,mode)
+      if (!request.signal.aborted) {
+        if(mode)setPreview({id:versionId,url})
+        else window.location.assign(url)
+      }
     } catch (failure) {
       if (!request.signal.aborted) setError(failure instanceof Error ? failure.message : 'Could not download this version.')
     } finally {
@@ -83,11 +87,26 @@ export function MediaVersions({ client, brandId, assetId }: {
             {version.size_bytes !== null && ` · ${sizeFormat.format(version.size_bytes)} bytes`}
             {' · '}<time dateTime={version.created_at}>{dateFormat.format(new Date(version.created_at))}</time>
           </p>
+          {version.metadata?.verification==='decoded'&&<p className="text-sm text-muted">
+            {Number(version.metadata.format?.duration).toFixed(2)} s
+            {version.metadata.streams?.filter((stream)=>stream.codec_type==='video').map((stream)=>
+              <span key={stream.codec_type}> · {stream.width} × {stream.height} · {stream.codec_name}</span>)}
+            {version.metadata.derived?.proxy?' · Private proxy ready':''}
+          </p>}
+          {version.metadata?.waveform?.length===64&&<div className="mt-2 flex h-9 max-w-80 items-center gap-px" role="img" aria-label="Audio peak waveform">
+            {version.metadata.waveform.map((peak,index)=><span key={index} className="flex-1 bg-brand"
+              style={{height:Math.max(2,Math.min(100,peak*100))+'%'}} />)}
+          </div>}
+          {preview?.id===version.id&&(version.mime_type.startsWith('image/')?<img src={preview.url} alt="Media preview" className="max-h-64" />
+            :version.mime_type.startsWith('audio/')?<audio controls src={preview.url} className="max-w-full" />
+            :<video controls src={preview.url} className="max-h-64 max-w-full" />)}
         </div>
         {version.verified_at ? <div className="flex flex-wrap gap-2"><button className="studio-secondary" disabled={downloading !== null}
           aria-label={`Download version ${version.version_no}`} onClick={() => void download(version.id)}>
           {downloading === version.id ? 'Authorizing…' : 'Download'}
-        </button><Link className="studio-secondary" to={`/approvals?asset=${encodeURIComponent(version.id)}`}>Submit version for review</Link>
+        </button><button className="studio-secondary" disabled={downloading!==null} onClick={()=>void download(version.id,
+          version.metadata?.derived?.proxy?'proxy':'preview')}>{version.metadata?.derived?.proxy?'Preview proxy':'Preview'}</button>
+          <Link className="studio-secondary" to={`/approvals?asset=${encodeURIComponent(version.id)}`}>Submit version for review</Link>
         </div> : <p className="text-sm text-muted">Awaiting verification</p>}
       </li>)}
     </ul>

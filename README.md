@@ -82,3 +82,7 @@ The protected `/admin` workspace adds platform roles, authorized operations, dua
 ### Phase 7A security hardening
 
 Adds account TOTP controls, secure team invitations, enforced platform-credit limits, scoped personal export and deletion review, and administrator security observations. The two supported database installation paths and representative authorization boundaries are covered by disposable local tests. Hosted acceptance remains pending. [Setup and verification](docs/PHASE_7A.md) · [Staging checklist](docs/STAGING_ACCEPTANCE.md)
+
+### Phase 7B media and rendering
+
+Adds opt-in resumable MP4/WAV ingest, private previews, mixed timeline playback, subtitle tools, leased profile renders and bounded verified export packages. Local renders reached 90 seconds at 1080p. Hosted upload and worker acceptance, long-form segmented processing and larger profiles remain pending. [Phase 7B status](docs/PHASE_7B.md)
