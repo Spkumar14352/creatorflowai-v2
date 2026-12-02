@@ -75,7 +75,7 @@ try {
    if(endpoint==='projects')return reply(projects)
    if(endpoint==='cfa_platform_access')return reply({role:null,modules:[],recent:false})
    if(endpoint==='factors')return reply([])
-   if(['cfa_platform_overview','cfa_platform_list','cfa_release_observations'].includes(endpoint))adminDataRequests+=1
+   if(['cfa_platform_overview','cfa_platform_list','cfa_release_observations','cfa_release_control_summary'].includes(endpoint))adminDataRequests+=1
    if(endpoint==='asset_versions'||endpoint==='timeline_versions')return reply([])
    if(endpoint==='cfa_billing_overview')return reply({balance:{available:0,reserved:0},configured:false,catalog:[],
     orders:[],ledger:[],rates:[],totals:{purchased:0,granted:0,consumed:0,released:0,refunds:0}})

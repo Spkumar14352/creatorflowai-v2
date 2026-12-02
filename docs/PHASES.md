@@ -42,3 +42,7 @@ Phase 7C adds gated text execution for OpenAI BYOK and local Ollama, workflow-at
 Phase 7D adds streamed YouTube upload recovery, bounded analytics reads and test subscription lifecycle and fulfillment. Meta, hosted acceptance and live billing remain pending. [Phase 7D status](PHASE_7D.md)
 
 Phase 7E adds operator worker supervision, real PostgreSQL race and restore drills, Chromium and accessibility fixtures, and an opt-in extended 1080p profile. Hosted acceptance remains required. [Phase 7E status](PHASE_7E.md)
+
+## Phase 7F
+
+Phase 7F adds staging controls and acceptance tooling. All release decisions remain blocked pending hosted evidence and owner approval. See [Phase 7F](PHASE_7F.md).

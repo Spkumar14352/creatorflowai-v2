@@ -1,3 +1,4 @@
+import { releaseAllowsTestBilling, releaseUserAllowed } from '../_shared/release-access.ts'
 import {readJson} from '../_shared/request-body.ts'
 import {createClient} from 'npm:@supabase/supabase-js@2.119.2'
 import {bind,checkoutSignature,object,paymentPattern,razorpay,testMode,uuidPattern,verifyAndRecord,
@@ -37,6 +38,8 @@ Deno.serve(async(request)=>{
   try {
     const {data,error}=await client.auth.getUser(authorization.slice(7))
     if(error||!data.user)return reply({error:'Sign in required'},401)
+    if(!await releaseUserAllowed(service,data.user.id))return reply({error:'Release access unavailable'},403)
+    if(!await releaseAllowsTestBilling(service,url))return reply({error:'Dedicated staging billing is required'},503)
     const input=object(await readJson(request,8192).catch(()=>null))
     if(!input||typeof input.workspace!=='string'||!uuidPattern.test(input.workspace)||typeof input.purchase!=='string'||
       !uuidPattern.test(input.purchase)||!['create','verify'].includes(String(input.action)))return reply({error:'Invalid purchase request'},400)

@@ -7,7 +7,7 @@ const {PGlite}=await import(resolve(process.env.CFA_PGLITE_MODULE||'@electric-sq
 const db=new PGlite()
 const [owner,other,viewer,manager,plan,privacy,another,hiddenPlan]=Array.from({length:8},(_,i)=>'32323232-1111-4111-8111-'+String(i+1).padStart(12,'0'))
 try {
-  await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; create schema storage; create table storage.buckets(id text primary key,name text,public boolean)")
+  await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key,email_confirmed_at timestamptz,banned_until timestamptz); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; create schema storage; create table storage.buckets(id text primary key,name text,public boolean)")
   await db.exec(readFileSync('supabase/ALL_PHASES.sql','utf8'))
   for(const file of readdirSync('supabase/migrations').filter((name)=>/^20261(130|201|202)/.test(name)).sort())await db.exec(readFileSync('supabase/migrations/'+file,'utf8'))
   const value=async(sql,args=[])=>(await db.query(sql,args)).rows[0]?.value

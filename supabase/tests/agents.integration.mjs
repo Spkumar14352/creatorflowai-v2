@@ -11,7 +11,7 @@ const [owner,other,viewer,run,unsupported,broken,wrong,stale,cancelled,reviewer,
 const db=new PGlite()
 
 try {
-  await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; create schema storage; create table storage.buckets(id text primary key,name text,public boolean)")
+  await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key,email_confirmed_at timestamptz,banned_until timestamptz); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; create schema storage; create table storage.buckets(id text primary key,name text,public boolean)")
   await db.exec(readFileSync('supabase/ALL_PHASES.sql','utf8'))
   for(const file of readdirSync('supabase/migrations').filter((name)=>/^20261(130|201|202)/.test(name)).sort()){
     await db.exec(readFileSync('supabase/migrations/'+file,'utf8'))

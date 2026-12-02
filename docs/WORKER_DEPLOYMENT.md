@@ -16,3 +16,7 @@ Each lane uses an atomic database lease. Provider workers still apply their own 
 On Linux, review [the example systemd service](../deploy/creatorflow-workers.service). Install under a dedicated account with a read-only application directory and protected environment file. Set memory and CPU limits after sizing, monitor local disk, and keep FFmpeg in the service cgroup. Apply separately approved staging changes before enabling the service. For maintenance use systemctl stop and confirm the service drained. Stop dispatch before investigating uncertain provider or billing operations. Review the original job reference and use the applicable existing reconciliation command.
 
 For the extended render profile, verify one-input and total temporary disk, host process bounds, worker lease renewal and direct private Storage limits. An operator must explicitly configure both the DB profile and `CFA_ENABLE_EXTENDED_RENDER=true` and add `landscape-1080-5m` to `CFA_RENDER_PROFILES`.
+
+## Phase 7F
+
+Hosted worker start/status require `CFA_RELEASE_ENV`, `CFA_EXPECTED_SUPABASE_ORIGIN` and an identical marker from `cfa_release_identity()`. Review [worker acceptance and staging settings](RELEASE_CONFIGURATION.md) before starting any worker lanes.

@@ -23,3 +23,7 @@ P0 gates private beta. P1 gates a selected capability or commercial operation. P
 | P2 | Segmented rendering, advanced effects, ten minutes or longer, 4K and 60 fps | Unavailable | Disabled. Five-minute evidence covers a single-pass composition. |
 
 [Agent capability matrix](AGENT_PRODUCTION_WORKFLOWS.md)
+
+## Phase 7F
+
+The [capability register](release-capabilities.json) records local implementation, evidence pointers, outstanding dependencies and approved availability. [Hosted evidence](HOSTED_ACCEPTANCE_EVIDENCE.md) controls the release review.

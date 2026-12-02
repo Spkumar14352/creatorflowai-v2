@@ -1,8 +1,10 @@
+import { releaseAllowsTestBilling } from '../_shared/release-access.ts'
 import {subscriptionEnvelope} from '../_shared/razorpay-subscriptions.ts'
 import {createClient} from 'npm:@supabase/supabase-js@2.119.2'
 import {envelope,fingerprint,readBody,testMode,validSignature} from '../_shared/razorpay.ts'
 
-const client=createClient(Deno.env.get('SUPABASE_URL')??'',Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')??'',{
+const url=Deno.env.get('SUPABASE_URL')??''
+const client=createClient(url,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')??'',{
   auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
 })
 Deno.serve(async(request)=>{
@@ -16,6 +18,7 @@ Deno.serve(async(request)=>{
     const bytes=await readBody(request,262144)
     if(!await validSignature(secret,bytes,request.headers.get('x-razorpay-signature')))
       return new Response(null,{status:401})
+    if(!await releaseAllowsTestBilling(client,url))return new Response(null,{status:503})
     const payload=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
     const subscription=subscriptionEnvelope(payload)
     if(subscription){

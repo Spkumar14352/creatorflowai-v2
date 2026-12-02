@@ -2,6 +2,7 @@ import {spawn} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
 import {createClient} from '@supabase/supabase-js'
+import {assertReleaseIdentity,releaseEnvironment} from './release-environment.mjs'
 import {workerConfiguration} from './worker-config.mjs'
 
 const log=(event,detail={})=>console.log(JSON.stringify({time:new Date().toISOString(),event,...detail}))
@@ -25,12 +26,14 @@ async function main() {
   const url=process.env.SUPABASE_URL
   const secret=process.env.SUPABASE_SERVICE_ROLE_KEY
   if(!url||!secret)throw new Error('Worker database configuration required')
+  const expected=releaseEnvironment(process.env)
   const client=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
   const rpc=async(name,args={})=>{
     const {data,error}=await client.rpc(name,args).abortSignal(AbortSignal.timeout(15000))
     if(error)throw new Error('Scheduler database request failed')
     return data
   }
+  if(expected)assertReleaseIdentity(expected,await rpc('cfa_release_identity'))
   if(process.argv[2]==='status'){log('database_status',{lanes:await rpc('cfa_scheduler_status')});return}
   if(process.argv[2]!=='start')throw new Error('Use workers config, status, or start')
   if(!config.length||config.some(({missing})=>missing.length))throw new Error('Run workers config to review required environment settings')

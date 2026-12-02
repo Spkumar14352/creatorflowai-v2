@@ -1,3 +1,4 @@
+import { releaseUserAllowed } from '../_shared/release-access.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
 import { createDownloadHandler } from './handler.ts'
 
@@ -12,7 +13,8 @@ const anonKey = required('SUPABASE_ANON_KEY')
 const serviceRoleKey = required('SUPABASE_SERVICE_ROLE_KEY')
 const origins = new Set(required('CFA_STUDIO_ORIGINS').split(',').map((origin) => origin.trim()).filter(Boolean))
 const auth = { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
-const storage = createClient(supabaseUrl, serviceRoleKey, { auth }).storage.from('cfa-private-media')
+const server = createClient(supabaseUrl, serviceRoleKey, { auth })
+const storage = server.storage.from('cfa-private-media')
 
 Deno.serve(createDownloadHandler(origins, (token) => {
   const caller = createClient(supabaseUrl, anonKey, {
@@ -23,7 +25,7 @@ Deno.serve(createDownloadHandler(origins, (token) => {
   return {
     async authenticate() {
       const { data, error } = await caller.auth.getUser(token)
-      return !error && Boolean(data.user)
+      return !error && !!data.user && await releaseUserAllowed(server,data.user.id)
     },
     async findVerifiedPath({ brandId, assetId, versionId, mode }) {
       const query = caller.from('asset_versions')

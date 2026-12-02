@@ -47,6 +47,13 @@ try {
  const brand=tail(psql(identity(owner)+" select cfa_onboard('Readiness fixture','Studio');"))
  const workspace=psql("select workspace_id from brands where id='"+brand+"';")
  const project=tail(psql(identity(owner)+" select cfa_write_project('"+brand+"','create',null,'తెలుగు readiness','short_video','{\"description\":\"Synthetic\",\"language\":\"te\"}');"))
+ psql("insert into release_controls(environment,project_ref,mode,max_projects_per_workspace) values('staging','abcdefghijklmnopqrst','private_beta',2);")
+ const createBetaProject=()=>identity(owner)+" select cfa_write_project('"+brand+"','create',null,'Beta cap fixture','short_video','{\"description\":\"Synthetic\",\"language\":\"en\"}')"
+ const betaProjects=await Promise.all([race(createBetaProject()),race(createBetaProject())])
+ assert.equal(betaProjects.filter((row)=>row.code===0).length,1)
+ assert.match(betaProjects.find((row)=>row.code!==0).err,/Private beta project limit reached/)
+ psql("update release_controls set mode='disabled';")
+ results.push('concurrent beta project limit')
  const wallet=psql("select id from credit_accounts where workspace_id='"+workspace+"';")
  const conversation=randomUUID()
  const model=randomUUID()
