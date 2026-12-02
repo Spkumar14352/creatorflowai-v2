@@ -11,3 +11,9 @@ verify_jwt = false
 
 [functions.publishing-oauth]
 verify_jwt = false
+
+[functions.billing-checkout]
+verify_jwt = false
+
+[functions.razorpay-webhook]
+verify_jwt = false

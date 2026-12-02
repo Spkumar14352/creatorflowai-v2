@@ -26,3 +26,5 @@ Phase 5B implements YouTube authorization, exact-approved export scheduling and 
 Phase 5C implements two local deterministic workflows, its Agent Manager, and six production templates that stop at unsupported steps. Paid orchestration, provider adapters and hosted verification remain pending. [Phase 5C setup and readiness](PHASE_5C.md)
 
 Phase 5D adds YouTube analytics collection behind staging configuration, content intelligence, and a zero-credit Analytics Agent. Live provider and policy acceptance remain pending. [Phase 5D setup and capabilities](PHASE_5D.md)
+
+Phase 6A adds a test-only INR credit-pack checkout and billing workspace using the existing ledger. Recurring subscriptions and live payments remain unavailable. [Phase 6A status](PHASE_6A.md)

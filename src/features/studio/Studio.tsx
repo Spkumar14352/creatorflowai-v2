@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { appearances, readAppearance, type Appearance } from '../../app/appearance'
+import { Billing, WalletSummary } from '../billing/Billing'
 import { Analytics, AnalyticsSummary } from '../analytics/Analytics'
 import { AgentManager } from '../agents/AgentManager'
 import { PublishingStudio } from '../publishing/PublishingStudio'
@@ -173,7 +174,7 @@ function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand
   if (projects.status === 'loading') return <Loading label="Loading projects…" />
   if (projects.status === 'error') return <Failure message={projects.message} retry={refresh} />
   return <Routes>
-    <Route path="/dashboard" element={<Dashboard projects={projects.data.projects} brand={brand.name} analytics={<AnalyticsSummary client={client} brandId={brand.id} />} />} />
+    <Route path="/dashboard" element={<Dashboard projects={projects.data.projects} brand={brand.name} analytics={<><WalletSummary client={client} workspace={brand.workspace_id} /><AnalyticsSummary client={client} brandId={brand.id} /></>} />} />
     <Route path="/projects" element={<ProjectWorkspace library={projects.data} organize={organize} />} />
     <Route path="/projects/new" element={<NewProject brand={brand.name} save={(input) => save(input, null)} />} />
     <Route path="/projects/:projectId/storyboard" element={<ProductionEditor editor="storyboard" client={client} brand={brand} projects={projects.data.projects} />} />
@@ -198,6 +199,7 @@ const productionRoutes = Object.entries(productionSections) as [ProductionSectio
 
 function BrandStudio({ client, brand, onBrandChange }: { client: SupabaseClient; brand: Brand; onBrandChange: (id: string) => void }) {
   return <Routes>
+    <Route path="/billing" element={<Billing client={client} workspace={brand.workspace_id} />} />
     <Route path="/brand-kit" element={<BrandKit client={client} brand={brand} onBrandChange={onBrandChange} />} />
     {productionRoutes.map(([section, entry]) => <Route key={section} path={entry.path}
       element={<ProductionCatalog key={section} client={client} brand={brand} section={section} />} />)}
@@ -256,10 +258,12 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
         <NavLink className="studio-nav" to="/approvals">Approval Center</NavLink>
         <NavLink className="studio-nav" to="/publishing">Social Publishing</NavLink>
         <NavLink className="studio-nav" to="/analytics">Analytics</NavLink>
+        <NavLink className="studio-nav" to="/billing">Billing</NavLink>
         <NavLink className="studio-nav" to="/agents">AI Agents</NavLink>
         {productionRoutes.map(([section, entry]) => <NavLink className="studio-nav" key={section} to={entry.path}>{entry.label}</NavLink>)}
       </nav>
     </>}
+    {!brand&&tenant.status==='ready'&&tenant.data.workspaces.length>0&&<NavLink className="studio-nav" to="/billing">Billing</NavLink>}
     <button className="studio-link md:mt-auto" onClick={() => void signOut()}>Sign out</button>
     {error && <p role="alert">{error}</p>}
   </aside>
@@ -270,7 +274,11 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
         setSelectedBrand(id)
         refresh()
       }} />
-      : tenant.data.workspaces.length ? <Failure message="Your account has no active brand. Ask a workspace owner to assign one." retry={refresh} />
+      : tenant.data.workspaces.length ? <Routes>
+        <Route path="/billing" element={<Billing client={client} workspace={tenant.data.workspaces[0].id}
+          workspaceName={tenant.data.workspaces[0].name} />} />
+        <Route path="*" element={<Failure message="Your account has no active brand. Ask a workspace owner to assign one." retry={refresh} />} />
+      </Routes>
       : <Routes><Route path="/onboarding" element={<Onboarding client={client} onCreated={(id) => {
         setSelectedBrand(id)
         refresh()
