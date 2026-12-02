@@ -88,7 +88,7 @@ try {
   else if(command==='recover')console.log('Recovered analytics leases: '+await rpc<number>('cfa_analytics_recover'))
   else if(command==='status'&&id&&/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
     const {data,error}=await server.from('analytics_sync_jobs').select('id,state,attempts,due_at,error_code,successful,skipped')
-      .eq('id',id).maybeSingle().abortSignal(AbortSignal.timeout(10000))
+      .eq('id',id).abortSignal(AbortSignal.timeout(10000)).maybeSingle()
     if(error||!data)throw new Error('Analytics job status unavailable')
     console.log(JSON.stringify(data))
   } else throw new Error('Use claim, recover, or status JOB_UUID')
