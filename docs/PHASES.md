@@ -36,3 +36,5 @@ Phase 6C adds platform administration, scoped financial operations, workers, sup
 Phase 7A adds authentication, invitation, wallet budget, database preflight and CI security controls. Local verification and hosted acceptance are recorded separately. [Phase 7A guide](PHASE_7A.md)
 
 Phase 7B adds opt-in resumable media validation, timeline previews, subtitle tools, worker render profiles and bounded verified MP4 packages. Long-form and hosted acceptance remain pending. [Phase 7B status](PHASE_7B.md)
+
+Phase 7C adds gated text execution for OpenAI BYOK and local Ollama, workflow-attributed Assistant credits and an exact storyboard checkpoint. Live providers, local hardware and end-to-end automated media generation remain pending. [Phase 7C status](PHASE_7C.md)

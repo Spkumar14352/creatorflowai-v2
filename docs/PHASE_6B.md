@@ -61,3 +61,5 @@ select has_table_privilege('authenticated','public.ai_credentials','SELECT') as 
 6. Run `npm ci`, `npm run check`, and `CFA_PGLITE_MODULE=<module-path> node supabase/tests/settings.integration.mjs`. Provider and browser fixtures are isolated; hosted and live provider acceptance are separate.
 
 If a stored credential is unavailable after vault rotation, restore the correct historical key in the secret store or enter a new key as a new revision. If a change races with an older form, refresh and review the current record before retrying. If notification counts are missing, confirm SQL installation and current membership. For privacy requests, use a manual operator review that preserves required financial and reconciliation records. Existing render and 8 MiB constraints, YouTube staging gates, disabled social integrations, limited agent execution, unavailable recurring subscriptions and live Razorpay restrictions remain in effect.
+
+Phase 7C adds separately gated OpenAI BYOK text dispatch using this same vault. Saving or verifying credentials still grants zero execution permissions on its own. See the [trusted execution and billing procedure](BYOK_EXECUTION.md).

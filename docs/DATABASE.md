@@ -32,3 +32,5 @@ Phase 6B adds settings, private credential revisions and scoped notifications th
 Phase 6C extends platform administration through `202612010010_phase_6_admin_operations.sql`. Run the [read-only preflight](../supabase/tests/admin_preflight.sql) and follow the [manual migration and bootstrap guide](PHASE_6C.md).
 
 Phase 7B adds `202612020002_phase_7_advanced_media_rendering.sql` after the Phase 7A migration. Run the [media preflight](../supabase/tests/media_rendering_preflight.sql), then follow the [manual apply and staging gates](PHASE_7B.md). The migration leaves profile renders and workspace resumable upload policy disabled by default.
+
+Phase 7C adds `202612020003_phase_7_ai_execution_local_workers.sql` after Phase 7B. Run the read-only [AI execution preflight](../supabase/tests/ai_execution_preflight.sql), then follow the [manual migration guide](PHASE_7C.md). New workspaces remain disabled until a reviewed policy is added.
