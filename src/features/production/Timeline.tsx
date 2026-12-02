@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Link, useNavigate } from 'react-router-dom'
+import { MixedPreview } from './MixedPreview'
+import { frameRates, renderProfiles, type FrameRate, type RenderProfile } from './renderProfiles'
+import { importSubtitles, serializeSubtitles } from './subtitles'
 import { initialDraft, overlap, overlays, splitClip, tracks, type Clip, type TimelineDraft, type Track } from './timeline'
 
 type Scope = { client: SupabaseClient; brandId: string; projectId: string }
 type Version = {
   id: string; version_no: number; language: string | null; raw_master_version_id: string | null; tracks: Clip[]
 }
-type Source = { id: string; asset_id: string; mime_type: string; version_no: number; media_assets: { name: string } }
+type Source = { id: string; asset_id: string; mime_type: string; version_no: number; metadata?:{verification?:string; derived?:{proxy?:unknown}}; media_assets: { name: string } }
 type History = { undo: TimelineDraft[]; draft: TimelineDraft; redo: TimelineDraft[] }
 const trackIds = Object.keys(tracks) as Track[]
 
@@ -22,7 +25,7 @@ async function loadTimeline({ client, brandId, projectId }: Scope, signal: Abort
     client.from('timeline_versions').select('id,version_no,language,raw_master_version_id,tracks')
       .eq('brand_id', brandId).eq('project_id', projectId).order('version_no', { ascending: false })
       .limit(30).abortSignal(signal).overrideTypes<Version[], { merge: false }>(),
-    client.from('asset_versions').select('id,asset_id,mime_type,version_no,media_assets!inner(name)')
+    client.from('asset_versions').select('id,asset_id,mime_type,version_no,metadata,media_assets!inner(name)')
       .eq('brand_id', brandId).is('media_assets.archived_at', null).not('verified_at', 'is', null)
       .order('created_at', { ascending: false }).order('id').limit(100).abortSignal(signal)
       .overrideTypes<Source[], { merge: false }>(),
@@ -46,6 +49,11 @@ export function Timeline({ projectName, ...scope }: Scope & { projectName: strin
   const { client, projectId, brandId } = scope
   const [data, setData] = useState<Awaited<ReturnType<typeof loadTimeline>> | null>(null)
   const [history, setHistory] = useState<History>({ draft: initialDraft, undo: [], redo: [] })
+  const [profile, setProfile] = useState<RenderProfile>('landscape-720')
+  const [enabledProfiles,setEnabledProfiles]=useState<RenderProfile[]>([])
+  const [fps, setFps] = useState<FrameRate>(24)
+  const [position, setPosition] = useState(0)
+  const [masterDuration,setMasterDuration]=useState<{id:string;ms:number}|null>(null)
   const [track, setTrack] = useState<Track>('video')
   const [zoom, setZoom] = useState(1)
   const [revision, setRevision] = useState(0)
@@ -54,7 +62,18 @@ export function Timeline({ projectName, ...scope }: Scope & { projectName: strin
   const [preview, setPreview] = useState<{ id: string; url: string } | null>(null)
   const { draft } = history
   const navigate = useNavigate()
-  const duration = Math.max(1000, ...draft.clips.map((clip) => clip.startMs + clip.durationMs))
+  const duration = Math.max(1000,masterDuration?.id===draft.master?masterDuration.ms:0, ...draft.clips.map((clip) => clip.startMs + clip.durationMs))
+
+  useEffect(()=>{
+    const request=new AbortController()
+    void client.rpc('cfa_enabled_render_profiles').abortSignal(request.signal).then(({data,error})=>{
+      if(request.signal.aborted||error||!Array.isArray(data))return
+      const profiles=data.filter((id):id is RenderProfile=>typeof id==='string'&&Object.hasOwn(renderProfiles,id))
+      setEnabledProfiles(profiles)
+      if(profiles.length)setProfile(profiles.includes('landscape-720')?'landscape-720':profiles[0])
+    })
+    return ()=>request.abort()
+  },[client])
 
   useEffect(() => {
     const request = new AbortController()
@@ -120,15 +139,17 @@ export function Timeline({ projectName, ...scope }: Scope & { projectName: strin
     }
   }
 
-  async function requestExport(version: Version, raw: boolean) {
+  async function requestExport(version: Version, mode: 'raw' | 'legacy' | 'profile') {
     setError('')
     setBusy(true)
     try {
-      const { error } = await client.rpc(raw ? 'cfa_export_raw_master' : 'cfa_request_timeline_render', {
+      const { error } = await client.rpc(mode==='raw' ? 'cfa_export_raw_master' :
+        mode==='legacy' ? 'cfa_request_timeline_render' : 'cfa_request_profile_render', {
         p_brand: brandId, p_project: projectId, p_timeline: version.id,
+        ...(mode==='profile'?{p_profile:profile,p_fps:fps}:{}),
       })
       if (error) throw error
-      navigate('/exports')
+      navigate(mode==='profile'?'/queue':'/exports')
     } catch (failure) {
       const code = (failure as { code?: string }).code
       setError(code === '42501' ? 'Your brand role does not allow this export.' : 'Could not request an export for this verified timeline version.')
@@ -151,6 +172,28 @@ export function Timeline({ projectName, ...scope }: Scope & { projectName: strin
     } finally {
       setBusy(false)
     }
+  }
+
+  async function loadSubtitles(file:File) {
+    setError('')
+    try {
+      if(file.size>128000)throw new Error()
+      const imported=importSubtitles(await file.text(),()=>crypto.randomUUID())
+      const other=draft.clips.filter((clip)=>clip.track!=='subtitles')
+      if(!imported.length||imported.length+other.length>250)throw new Error()
+      if(draft.clips.length!==other.length&&!window.confirm('Replace the current draft subtitle cues?'))return
+      change({...draft,clips:[...other,...imported]})
+    } catch {setError('Could not import cues. Use SRT or WebVTT with non-overlapping timestamps and plain text.')}
+  }
+
+  function downloadSubtitles(version: Version,format:'srt'|'vtt') {
+    try {
+      const text=serializeSubtitles(version.tracks,format)
+      const url=URL.createObjectURL(new Blob([text],{type:format==='srt'?'application/x-subrip':'text/vtt'}))
+      const link=document.createElement('a')
+      link.href=url;link.download='subtitles-v'+version.version_no+'.'+format;link.click()
+      window.setTimeout(()=>URL.revokeObjectURL(url),1000)
+    } catch {setError('The saved subtitle cues could not be exported.')}
   }
 
   const master = data?.sources.find((source) => source.id === draft.master)
@@ -179,6 +222,8 @@ export function Timeline({ projectName, ...scope }: Scope & { projectName: strin
         {preview?.id === draft.master && <video className="w-full max-w-3xl rounded-card bg-black" controls src={preview.url} />}
       </section>
       <section className="studio-panel grid gap-4">
+        <MixedPreview client={client} brand={brandId} draft={draft} sources={data.sources}
+          position={position} setPosition={setPosition} duration={duration} onMasterDuration={setMasterDuration} />
         <div className="flex flex-wrap items-end gap-3">
           <label>Track<select value={track} disabled={busy} onChange={(event) => setTrack(event.target.value as Track)}>
             {trackIds.map((kind) => <option key={kind} value={kind}>{tracks[kind]}</option>)}
@@ -188,6 +233,13 @@ export function Timeline({ projectName, ...scope }: Scope & { projectName: strin
           <button className="studio-secondary" disabled={busy || !history.redo.length} onClick={() => step('redo')}>Redo</button>
           <button className="studio-primary" disabled={busy} onClick={() => void save()}>{busy ? 'Working…' : 'Save timeline version'}</button>
         </div>
+        <label className="max-w-60">Import subtitles
+          <input type="file" accept=".srt,.vtt" disabled={busy} onChange={(event)=>{
+            const file=event.currentTarget.files?.[0]
+            if(file)void loadSubtitles(file)
+            event.currentTarget.value=''
+          }} />
+        </label>
         <label className="max-w-60">Timeline zoom<input type="range" min={1} max={4} value={zoom}
           onChange={(event) => setZoom(Number(event.target.value))} /></label>
         <div className="min-w-0 overflow-x-auto" aria-label="Timeline track overview">
@@ -220,23 +272,41 @@ export function Timeline({ projectName, ...scope }: Scope & { projectName: strin
           </select></label>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button className="studio-secondary" disabled={clip.durationMs < 200} onClick={() => {
-            const pieces = splitClip(clip, Math.floor(clip.durationMs / 2), crypto.randomUUID())
+          <button className="studio-secondary" disabled={position-clip.startMs<100||clip.startMs+clip.durationMs-position<100} onClick={() => {
+            const pieces = splitClip(clip, position-clip.startMs, crypto.randomUUID())
             if (pieces) change({ ...draft, clips: draft.clips.flatMap((item) => item.id === clip.id ? pieces : item) })
-          }}>Split at midpoint</button>
+          }}>Split at playhead</button>
+          <button className="studio-secondary" disabled={draft.clips.length>=250} onClick={()=>{
+            const end=Math.max(...draft.clips.filter((item)=>item.track===clip.track).map((item)=>item.startMs+item.durationMs))
+            change({...draft,clips:[...draft.clips,{...clip,id:crypto.randomUUID(),startMs:end}]})
+          }}>Duplicate to track end</button>
           <button className="studio-secondary" onClick={() => change({ ...draft, clips: draft.clips.filter((item) => item.id !== clip.id) })}>Remove clip</button>
         </div>
       </fieldset>)}
       {!!data.versions.length && <section className="studio-panel grid gap-3">
         <h2>Recent versions</h2>
+        {enabledProfiles.length>0&&<div className="flex flex-wrap gap-3">
+          <label>Output format<select value={profile} onChange={(event)=>setProfile(event.target.value as RenderProfile)}>
+            {enabledProfiles.map((id)=><option key={id} value={id}>{renderProfiles[id].label}</option>)}
+          </select></label>
+          <label>Frames per second<select value={fps} onChange={(event)=>setFps(Number(event.target.value) as FrameRate)}>
+            {frameRates.map((rate)=><option key={rate}>{rate}</option>)}
+          </select></label>
+        </div>}
+        <p className="text-sm text-muted">Profile renders require a configured worker. Current limits are 90 seconds, 24 clips and 8 MiB per source and output.
+          {!enabledProfiles.length&&' No new profiles are enabled on this deployment.'}</p>
         {data.versions.map((version) => <div className="flex flex-wrap gap-2" key={version.id}><button className="studio-secondary w-fit" disabled={busy} onClick={() => {
           if (history.undo.length && !window.confirm('Replace the current timeline draft with this version?')) return
           change(draftFrom(version))
         }}>Load version {version.version_no} · {version.language ?? 'Unspecified language'}</button>
           {version.raw_master_version_id && <button className="studio-secondary w-fit" disabled={busy}
-            onClick={() => void requestExport(version, true)}>Export raw MP4 · v{version.version_no}</button>}
+            onClick={() => void requestExport(version, 'raw')}>Export raw MP4 · v{version.version_no}</button>}
           {version.raw_master_version_id && <button className="studio-secondary w-fit" disabled={busy}
-            onClick={() => void requestExport(version, false)}>Queue mixed MP4 · v{version.version_no}</button>}
+            onClick={() => void requestExport(version, 'legacy')}>Queue legacy mixed MP4 · v{version.version_no}</button>}
+          {version.raw_master_version_id&&enabledProfiles.length>0&&<button className="studio-secondary" disabled={busy}
+            onClick={()=>void requestExport(version,'profile')}>Queue profile render</button>}
+          {version.tracks.some((clip)=>clip.track==='subtitles')&&(['srt','vtt'] as const).map((format)=><button
+            className="studio-secondary" key={format} onClick={()=>downloadSubtitles(version,format)}>Download {format.toUpperCase()}</button>)}
         </div>)}
       </section>}
     </>}

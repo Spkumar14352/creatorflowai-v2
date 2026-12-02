@@ -47,15 +47,18 @@ function verify<T>(result: { data: T | null; error: { code: string } | null }): 
 }
 
 export async function loadCatalog(client: SupabaseClient, section: ProductionSection,
-  brandId: string, page: number, signal: AbortSignal): Promise<Catalog> {
+  brandId: string, page: number, signal: AbortSignal, mediaFilter?:{search:string;category:string}): Promise<Catalog> {
   const start = page * pageSize
   const end = start + pageSize
 
   switch (section) {
     case 'media': {
-      const result = await client.from('media_assets').select('id,name,category,created_at')
+      const query=client.from('media_assets').select('id,name,category,created_at')
         .eq('brand_id', brandId).is('archived_at', null)
-        .order('created_at', { ascending: false }).order('id').range(start, end).abortSignal(signal)
+      if(mediaFilter?.category)query.eq('category',mediaFilter.category)
+      const search=mediaFilter?.search.trim().slice(0,100).replace(/[\\%_]/g,'\\$&')
+      if(search)query.ilike('name','%'+search+'%')
+      const result=await query.order('created_at', { ascending: false }).order('id').range(start, end).abortSignal(signal)
         .overrideTypes<MediaRow[], { merge: false }>()
       return { section, rows: verify(result) }
     }

@@ -1,9 +1,18 @@
 import { createClient } from '@supabase/supabase-js'
-import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdtemp, readFile, rm, statfs } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { checksum, detectMime, uploadLimit } from '../supabase/functions/media-upload/handler.ts'
+import { uploadLimit } from '../supabase/functions/media-upload/handler.ts'
 import { mixTimeline } from './mix.ts'
+import { cachePrivateMedia, inspectFile } from './media-stream.ts'
+import { createHash } from 'node:crypto'
+import { renderFormat } from '../src/features/production/renderProfiles.ts'
+
+type Plan = { brand: string; project: string; timeline: string; profile: string; fps: number; master: string; clips: Clip[];
+  sources: {id: string; checksum: string; size: number; mime: string}[] }
+type Claim = { exportId: string; lease: string; plan: Plan; planHash: string; canonicalPlan: string }
+const enabledProfiles=(process.env.CFA_RENDER_PROFILES??'').split(',').filter(Boolean)
+for (const profile of enabledProfiles) renderFormat(profile,24)
 import { tracks, type Clip } from '../src/features/production/timeline.ts'
 
 function required(name: string) {
@@ -11,7 +20,9 @@ function required(name: string) {
   if (!value) throw new Error(`Missing ${name}`)
   return value
 }
-const client = createClient(required('SUPABASE_URL'), required('SUPABASE_SERVICE_ROLE_KEY'), {
+const supabaseUrl=required('SUPABASE_URL')
+const storageOrigin=new URL(supabaseUrl).origin
+const client = createClient(supabaseUrl, required('SUPABASE_SERVICE_ROLE_KEY'), {
   auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
 })
 const storage = client.storage.from('cfa-private-media')
@@ -32,30 +43,45 @@ function validate(clips: Clip[]) {
   }
 }
 
-async function render(exportId: string) {
+async function update(claim: Claim, stage: string, output: string | null = null) {
+  await rpc('cfa_profile_render_update',{p_export:claim.exportId,p_lease:claim.lease,p_stage:stage,p_output:output})
+}
+
+async function render(exportId: string, claim?: Claim) {
   const { data: record, error } = await client.from('exports')
     .select('id,brand_id,project_id,timeline_version_id,settings,status').eq('id', exportId)
     .eq('export_type', 'timeline_mp4').maybeSingle()
   if (error || !record) throw new Error('Timeline export is unavailable')
   if (record.status === 'verified') return
+  if (Boolean(record.settings.profile) !== Boolean(claim)) throw new Error('This export requires its designated worker lease')
+  if (claim && (createHash('sha256').update(claim.canonicalPlan).digest('hex') !== claim.planHash ||
+      claim.plan.timeline !== record.timeline_version_id || claim.plan.brand !== record.brand_id ||
+      claim.plan.project !== record.project_id || claim.plan.profile !== record.settings.profile ||
+      claim.plan.fps !== record.settings.fps)) throw new Error('Render plan could not be verified')
   if (record.status !== 'processing') throw new Error('Claim the export before rendering')
   const { data: saved, error: missing } = await client.from('timeline_versions').select('tracks,raw_master_version_id')
     .eq('id', record.timeline_version_id).eq('brand_id', record.brand_id).eq('project_id', record.project_id).single()
   if (missing || !saved.raw_master_version_id) throw new Error('Saved timeline is unavailable')
-  const clips = saved.tracks as Clip[]
+  if (claim && claim.plan.master !== saved.raw_master_version_id) throw new Error('Raw visual master changed')
+  const clips = claim?.plan.clips ?? saved.tracks as Clip[]
   validate(clips)
 
   const { data: prior, error: metadataError } = await client.from('asset_versions').select('id,verified_at')
     .eq('id', exportId).eq('brand_id', record.brand_id).maybeSingle()
   if (metadataError) throw new Error('Could not check prior render')
   if (prior?.verified_at) {
-    await rpc('cfa_finish_timeline_render', { p_export: exportId, p_output: prior.id })
+    if(claim) {
+      await update(claim,'output_verified')
+      await update(claim,'completed',prior.id)
+    } else await rpc('cfa_finish_timeline_render', { p_export: exportId, p_output: prior.id })
     return
   }
 
   const cwd = await mkdtemp(join(tmpdir(), 'cfa-render-'))
   try {
     const ids = [...new Set([saved.raw_master_version_id, ...clips.flatMap((clip) => clip.assetVersionId ? [clip.assetVersionId] : [])])]
+    const disk=await statfs(cwd)
+    if(disk.bavail*disk.bsize < (ids.length+4)*uploadLimit) throw new Error('Insufficient temporary disk for this render')
     const sources = new Map<string, { file: string; image: boolean }>()
     for (const [index, id] of ids.entries()) {
       const { data: version, error } = await client.from('asset_versions')
@@ -64,15 +90,17 @@ async function render(exportId: string) {
         .is('media_assets.archived_at', null).single()
       if (error || !version || !ext.has(version.mime_type) || !version.checksum ||
           !version.size_bytes || version.size_bytes > uploadLimit) throw new Error('Source media is unavailable or unsupported')
-      const body = await storage.download(version.storage_path)
-      if (body.error || !body.data || body.data.size !== version.size_bytes) throw new Error('Could not verify stored source size')
-      const bytes = new Uint8Array(await body.data.arrayBuffer())
-      if (detectMime(bytes) !== version.mime_type || await checksum(bytes) !== version.checksum) {
-        throw new Error('Stored source failed integrity verification')
+      const pinned=claim?.plan.sources.find((source)=>source.id===id)
+      if(claim&&(!pinned||pinned.checksum!==version.checksum||pinned.size!==version.size_bytes||pinned.mime!==version.mime_type)) {
+        throw new Error('Stored source differs from the render plan')
       }
       if (index === 0 && version.mime_type !== 'video/mp4') throw new Error('Master must be MP4')
       const file = index === 0 ? 'master.mp4' : `input-${index}.${ext.get(version.mime_type)}`
-      await writeFile(join(cwd, file), bytes)
+      const signed=await storage.createSignedUrl(version.storage_path,60)
+      if(signed.error||!signed.data)throw new Error('Could not authorize render source')
+      await cachePrivateMedia(signed.data.signedUrl,storageOrigin,join(cwd,file),{
+        bytes:version.size_bytes,checksum:version.checksum,mime:version.mime_type,
+      })
       sources.set(id, { file, image: version.mime_type.startsWith('image/') })
     }
     if (clips.some((clip) => clip.text !== null && clip.text !== undefined)) {
@@ -80,10 +108,14 @@ async function render(exportId: string) {
       const font = /^[A-Z]{2,3}$/.test(language) ? process.env['CFA_RENDER_FONT_' + language] : undefined
       await copyFile(font ?? required('CFA_RENDER_FONT'), join(cwd, 'render-font.ttf'))
     }
-    await mixTimeline(cwd, clips, sources)
+    if(claim)await update(claim,'rendering')
+    await mixTimeline(cwd, clips, sources, claim?.plan.profile, claim?.plan.fps)
+    const output = await inspectFile(join(cwd,'output.mp4'),uploadLimit)
+    if (output.mime !== 'video/mp4') throw new Error('Rendered artifact failed validation')
+    if(claim)await update(claim,'output_verified')
+    // The existing bucket registration limit is 8 MiB. The published file remains bounded.
     const bytes = await readFile(join(cwd, 'output.mp4'))
-    if (bytes.length > uploadLimit || detectMime(bytes) !== 'video/mp4') throw new Error('Rendered artifact failed validation')
-    const digest = await checksum(bytes)
+    const digest = output.checksum
     const media = {
       p_actor: record.settings.requestedBy, p_brand_id: record.brand_id, p_asset_id: null, p_version_id: exportId,
       p_name: 'Timeline ' + exportId + '.mp4', p_category: 'video', p_mime_type: 'video/mp4',
@@ -93,13 +125,16 @@ async function render(exportId: string) {
     if (!version.verified) {
       const { error: uploadError } = await storage.upload(version.path, bytes, { contentType: 'video/mp4', upsert: false })
       if (uploadError) {
-        const existing = await storage.download(version.path)
-        if (existing.error || !existing.data || existing.data.size !== bytes.length ||
-            await checksum(new Uint8Array(await existing.data.arrayBuffer())) !== digest) throw new Error('Private storage write failed')
+        const existing=await storage.createSignedUrl(version.path,60)
+        if(existing.error||!existing.data)throw new Error('Private storage write failed')
+        await cachePrivateMedia(existing.data.signedUrl,storageOrigin,join(cwd,'verified-output.mp4'),{
+          bytes:bytes.length,checksum:digest,mime:'video/mp4',
+        })
       }
       await rpc('cfa_ingest_media', { ...media, p_finalize: true })
     }
-    await rpc('cfa_finish_timeline_render', { p_export: exportId, p_output: exportId })
+    if(claim)await update(claim,'completed',exportId)
+    else await rpc('cfa_finish_timeline_render', { p_export: exportId, p_output: exportId })
     console.log(`Export ${exportId} verified in private storage.`)
   } finally {
     await rm(cwd, { recursive: true, force: true })
@@ -108,15 +143,29 @@ async function render(exportId: string) {
 
 const [action, id] = process.argv.slice(2)
 try {
-  if (action === 'claim') {
+  if (action === 'profile-claim') {
+    if(!enabledProfiles.length)throw new Error('Set CFA_RENDER_PROFILES to approved worker capabilities')
+    const claim=await rpc<Claim|null>('cfa_profile_render_claim',{p_profiles:enabledProfiles})
+    if(claim) {
+      try { await render(claim.exportId,claim) }
+      catch (error) {
+        await update(claim,'retryable').catch(()=>{})
+        throw error
+      }
+    } else console.log('No eligible profile renders.')
+  } else if (action === 'claim') {
     const job = await rpc<string | null>('cfa_claim_timeline_render')
     if (job) {
       console.log(`Claimed export ${job}.`)
       await render(job)
     } else console.log('No queued timeline exports.')
   } else if (action === 'resume' && id) await render(id)
-  else if (action === 'fail' && id) await rpc('cfa_finish_timeline_render', { p_export: id, p_output: null })
-  else throw new Error('Use claim, resume EXPORT_UUID, or fail EXPORT_UUID')
+  else if (action === 'fail' && id) {
+    const result=await client.from('exports').select('settings').eq('id',id).single()
+    if(result.error||result.data.settings.profile)throw new Error('Only legacy renders can be failed manually')
+    await rpc('cfa_finish_timeline_render',{p_export:id,p_output:null})
+  }
+  else throw new Error('Use profile-claim, claim, resume EXPORT_UUID, or fail EXPORT_UUID')
 } catch (failure) {
   // execFile errors may contain FFmpeg diagnostics and user-derived details; do not expose them to callers.
   console.error(failure instanceof Error && !('cmd' in failure) ? failure.message : 'Renderer failed. Review the claimed export before resuming.')

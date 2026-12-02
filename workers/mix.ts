@@ -3,6 +3,8 @@ import { promisify } from 'node:util'
 import { writeFile } from 'node:fs/promises'
 import { overlays, type Clip } from '../src/features/production/timeline.ts'
 
+import { renderFormat } from '../src/features/production/renderProfiles.ts'
+
 const exec = promisify(execFile)
 const mediaFormats='mov,mp4,m4a,3gp,3g2,mj2,image2,jpeg_pipe,png_pipe,webp_pipe,wav'
 export const maxMasterSeconds = 90
@@ -28,16 +30,19 @@ export async function validateImage(file: string, cwd: string) {
     '-protocol_whitelist','file,pipe','-format_whitelist',mediaFormats,'-threads','1','-i',file,'-frames:v','1','-f','null','-'], cwd, 20_000)
 }
 
-export async function mixTimeline(cwd: string, clips: Clip[], sources: Map<string, Source>) {
+export async function mixTimeline(cwd: string, clips: Clip[], sources: Map<string, Source>,
+  profile = 'landscape-720', frameRate = 24) {
+  const {width,height,fps}=renderFormat(profile,frameRate)
+  const geometry=`scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${fps}`
   const duration = await mediaDuration('master.mp4', cwd)
   if (duration > maxMasterSeconds || clips.length > 24) throw new Error('Timeline exceeds renderer limits')
   const args = ['-hide_banner','-loglevel','error','-nostdin','-y','-filter_complex_threads','1']
   const input = (file: string, image?: boolean) => {
-    if (image) args.push('-loop','1','-framerate','24')
+    if (image) args.push('-loop','1','-framerate',String(fps))
     args.push('-protocol_whitelist','file,pipe','-format_whitelist',mediaFormats,'-threads','1','-i',file)
   }
   input('master.mp4')
-  const filters = ['[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p[v0]',
+  const filters = [`[0:v]${geometry},format=yuv420p[v0]`,
     `anullsrc=r=48000:cl=stereo,atrim=duration=${duration}[a0]`]
   const audio = ['[a0]']
   let visual = '[v0]'
@@ -66,7 +71,7 @@ export async function mixTimeline(cwd: string, clips: Clip[], sources: Map<strin
     inputNumber += 1
     if (clip.track === 'video') {
       const fade = clip.transition === 'fade' ? `,fade=t=in:st=0:d=${Math.min(0.35, Number(length) / 2)}:alpha=1` : ''
-      filters.push(`[${inputNumber}:v]trim=start=${at}:duration=${length},setpts=PTS-STARTPTS,scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuva420p${fade},setpts=PTS+${start}/TB[clip${index}]`)
+      filters.push(`[${inputNumber}:v]trim=start=${at}:duration=${length},setpts=PTS-STARTPTS,${geometry},format=yuva420p${fade},setpts=PTS+${start}/TB[clip${index}]`)
       filters.push(`${visual}[clip${index}]overlay=eof_action=pass:repeatlast=0:enable='gte(t,${start})*lt(t,${end})'[v${index + 1}]`)
       visual = `[v${index + 1}]`
     } else {
@@ -90,6 +95,41 @@ export async function mixTimeline(cwd: string, clips: Clip[], sources: Map<strin
   await command('ffmpeg', [...args, '-filter_complex', filters.join(';'), '-map', visual, '-map', '[aout]',
     '-t', String(duration), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-threads', '2', '-preset','fast',
     '-b:v','440k','-maxrate','500k','-bufsize','500k','-c:a','aac','-b:a','64k','-movflags','+faststart','output.mp4'], cwd, 180_000)
-  const renderedDuration = await mediaDuration('output.mp4', cwd)
+  const output = await probeMedia('output.mp4',cwd)
+  const video=output.streams.filter((stream)=>stream.codec_type==='video')
+  const audioStreams=output.streams.filter((stream)=>stream.codec_type==='audio')
+  const renderedDuration=Number(output.format.duration)
+  if(video.length!==1||audioStreams.length!==1||video[0].codec_name!=='h264'||audioStreams[0].codec_name!=='aac'||
+    video[0].width!==width||video[0].height!==height||video[0].avg_frame_rate!==fps+'/1'||!Number.isFinite(renderedDuration)) {
+    throw new Error('Rendered streams do not match the output profile')
+  }
+  await command('ffmpeg',['-hide_banner','-loglevel','error','-xerror','-nostdin','-threads','1',
+    '-protocol_whitelist','file,pipe','-format_whitelist',mediaFormats,'-i','output.mp4',
+    '-map','0:v:0','-map','0:a:0','-f','null','-'],cwd,120_000)
   if (Math.abs(renderedDuration - duration) > 0.2) throw new Error('Rendered duration did not match the master')
+}
+
+export type MediaStream = {
+  codec_type:string; codec_name?:string; width?:number; height?:number; avg_frame_rate?:string
+  r_frame_rate?:string; bit_rate?:string; sample_rate?:string; channels?:number
+  display_aspect_ratio?:string; side_data_list?:{rotation?:number}[]
+}
+
+export async function probeMedia(file:string,cwd:string):Promise<{
+  streams:MediaStream[]; format:{duration?:string;size?:string;format_name?:string}
+}> {
+  const {stdout}=await command('ffprobe',['-v','error','-protocol_whitelist','file,pipe','-format_whitelist',mediaFormats,
+    '-show_entries','format=duration,size,format_name:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,bit_rate,sample_rate,channels,display_aspect_ratio:stream_side_data=rotation',
+    '-of','json',file],cwd,15000)
+  const result=JSON.parse(stdout)
+  if(!Array.isArray(result.streams)||!result.streams.length||result.streams.length>8||!result.format) {
+    throw new Error('Media streams could not be verified')
+  }
+  return result
+}
+
+export async function verifyDecodable(file:string,cwd:string) {
+  await command('ffmpeg',['-hide_banner','-loglevel','error','-xerror','-nostdin','-threads','1',
+    '-protocol_whitelist','file,pipe','-format_whitelist',mediaFormats,'-i',file,
+    '-map','0:v:0?','-map','0:a:0?','-f','null','-'],cwd,120_000)
 }

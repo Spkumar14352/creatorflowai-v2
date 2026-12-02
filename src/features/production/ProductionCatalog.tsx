@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { buildVideoPackage } from './exportPackage'
 import { requestMediaDownload } from './media'
 import { MediaUpload } from './MediaUpload'
+import { ResumableMedia } from './ResumableMedia'
+import { RenderJobs } from './RenderJobs'
 import { MediaVersions } from './MediaVersions'
 import {
   loadCatalog, pageSize, productionSections, type Catalog, type ProductionSection,
@@ -19,8 +22,8 @@ function humanize(value: string) {
   return value.replaceAll('_', ' ')
 }
 
-function CatalogRows({ client, brandId, catalog, refresh }: {
-  client: SupabaseClient; brandId: string; catalog: Catalog; refresh: () => void
+function CatalogRows({ client, brandId, catalog, refresh, grid }: {
+  client: SupabaseClient; brandId: string; catalog: Catalog; refresh: () => void; grid:boolean
 }) {
   const [expanded, setExpanded] = useState<string | null>(null)
   const [cancelling, setCancelling] = useState<string | null>(null)
@@ -41,6 +44,18 @@ function CatalogRows({ client, brandId, catalog, refresh }: {
     }
   }
 
+  async function downloadPackage(id:string) {
+    setDownloading(id);setDownloadError('')
+    try {
+      const zip=await buildVideoPackage(client,brandId,id,AbortSignal.timeout(45_000))
+      const href=URL.createObjectURL(zip)
+      const link=document.createElement('a')
+      link.href=href;link.download='creatorflow-export-'+id+'.zip';link.click()
+      window.setTimeout(()=>URL.revokeObjectURL(href),2000)
+    } catch {setDownloadError('The package could not be verified. Check artifact access and package limits.')}
+    finally {setDownloading(null)}
+  }
+
   async function cancel(id: string) {
     if (cancelling || !window.confirm('Cancel this queued job and release its reserved credits?')) return
     setCancelling(id)
@@ -55,11 +70,11 @@ function CatalogRows({ client, brandId, catalog, refresh }: {
       setCancelling(null)
     }
   }
-  return <>{(cancelError || downloadError) && <p className="mt-3" role="alert">{cancelError || downloadError}</p>}<ul className="divide-y divide-line">
+  return <>{(cancelError || downloadError) && <p className="mt-3" role="alert">{cancelError || downloadError}</p>}<ul className={grid?'grid gap-3 sm:grid-cols-2 xl:grid-cols-3':'divide-y divide-line'}>
     {catalog.rows.slice(0, pageSize).map((row) => {
       const title = 'name' in row ? row.name : humanize('job_type' in row ? row.job_type : row.export_type)
       const detail = 'category' in row ? humanize(row.category) : humanize(row.status)
-      return <li key={row.id} className="py-4">
+      return <li key={row.id} className={grid?'min-w-0 rounded-card border border-line p-3':'py-4'}>
         <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
           <div className="min-w-0">
             <p className={catalog.section === 'media' ? 'break-words font-semibold' : 'break-words font-semibold capitalize'}>{title}</p>
@@ -79,6 +94,8 @@ function CatalogRows({ client, brandId, catalog, refresh }: {
               className="studio-secondary" disabled={downloading !== null} onClick={() => {
                 if (row.asset_versions) void download(row.asset_versions)
               }}>{'job_type' in row ? 'Download job output' : 'Download export'}</button>}
+            {'export_type' in row && row.status==='verified' && row.asset_versions && row.export_type==='timeline_mp4'&&
+              <button className="studio-secondary" disabled={downloading!==null} onClick={()=>void downloadPackage(row.id)}>Download video package</button>}
             {'export_type' in row && row.status==='verified' && row.export_type!=='review_asset'&&
               <Link className="studio-secondary" to={`/publishing?export=${encodeURIComponent(row.id)}`}>Open publishing</Link>}
             {'asset_versions' in row && row.asset_versions && ['verified','completed'].includes(row.status) &&
@@ -102,12 +119,15 @@ export function ProductionCatalog({ client, brand, section }: {
 }) {
   const [state, setState] = useState<CatalogState>({ status: 'loading' })
   const [page, setPage] = useState(0)
+  const [grid,setGrid]=useState(false)
+  const [search,setSearch]=useState('')
+  const [category,setCategory]=useState('')
   const [revision, setRevision] = useState(0)
   const copy = productionSections[section]
 
   useEffect(() => {
     const request = new AbortController()
-    void loadCatalog(client, section, brand.id, page, request.signal).then((catalog) => {
+    void loadCatalog(client, section, brand.id, page, request.signal,{search,category}).then((catalog) => {
       if (!request.signal.aborted) setState({ status: 'ready', catalog })
     }, (error: unknown) => {
       if (!request.signal.aborted) setState({
@@ -115,7 +135,7 @@ export function ProductionCatalog({ client, brand, section }: {
       })
     })
     return () => request.abort()
-  }, [client, section, brand.id, page, revision])
+  }, [client, section, brand.id, page, revision, search, category])
 
   function refresh() {
     setState({ status: 'loading' })
@@ -139,7 +159,23 @@ export function ProductionCatalog({ client, brand, section }: {
       if (page === 0) refresh()
       else changePage(0)
     }} />}
-    <section className="studio-panel" aria-labelledby="catalog-heading" aria-busy={state.status === 'loading'}>
+    {section==='media'&&<ResumableMedia key={brand.id} client={client} brandId={brand.id} onReady={refresh} />}
+    {section==='queue'&&<RenderJobs key={brand.id} client={client} brandId={brand.id} />}
+    {section==='media'&&<form className="studio-panel flex flex-wrap items-end gap-3" onSubmit={(event)=>{
+      event.preventDefault()
+      const fields=new FormData(event.currentTarget)
+      const query=String(fields.get('search')??'').trim()
+      if(query===search)refresh()
+      else {changePage(0);setSearch(query)}
+    }}>
+      <label>Search media<input type="search" name="search" maxLength={100} defaultValue={search} /></label>
+      <button className="studio-secondary">Search</button>
+      <label>Category<select value={category} onChange={(event)=>{changePage(0);setCategory(event.target.value)}}>
+        <option value="">All media</option><option value="video">Video</option><option value="audio">Audio</option><option value="image">Image</option>
+      </select></label>
+      <button type="button" className="studio-secondary" onClick={()=>setGrid((value)=>!value)}>{grid?'List view':'Grid view'}</button>
+    </form>}
+    <section className="studio-panel" aria-labelledby="catalog-heading"  aria-busy={state.status === 'loading'}>
       <h2 id="catalog-heading">{copy.heading}</h2>
       {state.status === 'loading' && <div role="status" className="mt-4">
         <p className="text-sm text-muted">Loading records…</p>
@@ -149,7 +185,7 @@ export function ProductionCatalog({ client, brand, section }: {
         <p role="alert">{state.message}</p><button className="studio-secondary w-fit" onClick={refresh}>Retry</button>
       </div>}
       {state.status === 'ready' && (state.catalog.rows.length
-        ? <CatalogRows client={client} brandId={brand.id} catalog={state.catalog} refresh={refresh} />
+        ? <CatalogRows client={client} brandId={brand.id} catalog={state.catalog} refresh={refresh} grid={section==='media'&&grid} />
         : <p role="status" className="mt-4 text-sm text-muted">{page > 0 ? 'There are no records on this page.' : copy.empty}</p>)}
       {state.status === 'ready' && (page > 0 || state.catalog.rows.length > pageSize) && <nav className="mt-4 flex flex-wrap items-center gap-3" aria-label="Record pages">
         <button className="studio-secondary" disabled={page === 0} onClick={() => changePage(page - 1)}>Previous</button>

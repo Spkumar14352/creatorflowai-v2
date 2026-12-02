@@ -20,3 +20,6 @@ verify_jwt = false
 
 [functions.provider-settings]
 verify_jwt = false
+
+[functions.media-resumable]
+verify_jwt = false

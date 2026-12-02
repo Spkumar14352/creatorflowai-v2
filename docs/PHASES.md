@@ -34,3 +34,5 @@ Phase 6B adds Settings, read-only provider authentication, versioned encrypted c
 Phase 6C adds platform administration, scoped financial operations, workers, support and incidents. Live feature restrictions and staging gates remain in effect. [Phase 6C setup](PHASE_6C.md)
 
 Phase 7A adds authentication, invitation, wallet budget, database preflight and CI security controls. Local verification and hosted acceptance are recorded separately. [Phase 7A guide](PHASE_7A.md)
+
+Phase 7B adds opt-in resumable media validation, timeline previews, subtitle tools, worker render profiles and bounded verified MP4 packages. Long-form and hosted acceptance remain pending. [Phase 7B status](PHASE_7B.md)
