@@ -11,7 +11,7 @@ const value=async(sql,args=[])=>(await db.query(sql,args)).rows[0]?.value
 const role=(name)=>db.exec('set role '+name)
 const identity=(who)=>db.query("select set_config('request.jwt.claim.sub',$1,false)",[who])
 try {
-  await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; create schema storage; create table storage.buckets(id text primary key,name text,public boolean)")
+  await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,banned_until timestamptz); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; create schema storage; create table storage.buckets(id text primary key,name text,public boolean)")
   for(const file of readdirSync('supabase/migrations').sort())await db.exec(readFileSync('supabase/migrations/'+file,'utf8'))
   const checks=await db.exec(readFileSync('supabase/tests/media_rendering_preflight.sql','utf8'))
   assert.ok(checks[0].rows.every((row)=>row.state==='Present'))

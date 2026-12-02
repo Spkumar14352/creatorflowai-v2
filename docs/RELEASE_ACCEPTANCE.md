@@ -11,3 +11,7 @@ The initial private beta focuses on accounts, workspace and brand setup, project
 | Commercial launch | Public gate plus authorized merchant, live financial isolation, approved pricing and entitlements, legal/tax review, actual backup restore, operational support and explicit owner approval | Blocked |
 
 Track local evidence, configuration, unavailable capabilities and approved staging results individually. Keep provider and financial flags off until their exact evidence exists.
+
+## Phase 7F
+
+Use the [Phase 7F release gates](PHASE_7F.md) and [hosted evidence](HOSTED_ACCEPTANCE_EVIDENCE.md) for current decisions.

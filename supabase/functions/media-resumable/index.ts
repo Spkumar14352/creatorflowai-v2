@@ -1,3 +1,4 @@
+import { releaseUserAllowed } from '../_shared/release-access.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
 import { readJson } from '../_shared/request-body.ts'
 
@@ -31,6 +32,7 @@ Deno.serve(async(request)=>{
     if(!token?.startsWith('Bearer '))return reply(401,{error:'Sign in required'})
     const auth=await createClient(endpoint,publicKey,options).auth.getUser(token.slice(7))
     if(auth.error||!auth.data.user)return reply(401,{error:'Sign in required'})
+    if(!await releaseUserAllowed(server,auth.data.user.id))return reply(403,{error:'Release access unavailable'})
     const input=await readJson(request,4096).catch(()=>null)
     if(!input||typeof input!=='object'||Array.isArray(input))return reply(400,{error:'Invalid upload request'})
     const {brandId,id,action,filename,mime,bytes}=input as Record<string,unknown>

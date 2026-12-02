@@ -7,3 +7,7 @@
 5. Enable one approved lane and collect status, resource and recovery observations. For extended rendering, perform a staged five-minute check with the actual private bucket, host budget and output registration before enabling access. Use authorized synthetic traffic first.
 6. Record [release evidence](RELEASE_ACCEPTANCE.md) before requesting a rollout. A preview deployment is not release acceptance.
 7. For rollback, disable affected lanes and profiles, retain original leases and financial history, then revert to the previously approved frontend and worker build. Review additive SQL before necessary forward recovery. Avoid automatic history repair and destructive data changes.
+
+## Phase 7F
+
+Record matching staging identities using [release configuration](RELEASE_CONFIGURATION.md) before starting hosted workers. Follow the [release rollback](RELEASE_ROLLBACK.md) procedure for incident containment.

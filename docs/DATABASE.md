@@ -38,3 +38,7 @@ Phase 7C adds `202612020003_phase_7_ai_execution_local_workers.sql` after Phase 
 Phase 7D adds `202612020004_phase_7_social_commercial_billing.sql` after Phase 7C. Run the [social and commercial preflight](../supabase/tests/social_commercial_preflight.sql) and follow the [manual apply steps](PHASE_7D.md).
 
 Phase 7E adds `202612020005_phase_7_production_readiness.sql` after Phase 7D. See [Phase 7E manual installation](PHASE_7E.md) and the [read-only checks](../supabase/tests/readiness_preflight.sql).
+
+## Phase 7F
+
+Use the read-only [production preflight](../supabase/tests/production_preflight.sql) to locate missing migrations before applying the incremental Phase 7F migration. Follow the [manual staging sequence](PRIVATE_BETA_SETUP.md) and repeat the [release preflight](../supabase/tests/release_preflight.sql).

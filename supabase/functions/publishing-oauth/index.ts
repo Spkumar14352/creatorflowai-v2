@@ -1,3 +1,4 @@
+import { releaseUserAllowed } from '../_shared/release-access.ts'
 import {readJson} from '../_shared/request-body.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
 import { authorizationUrl, callbackMatches, challenge, createGoogle, credentialContext, nonce,
@@ -71,7 +72,7 @@ async function complete(request:URL, cookies:string|null) {
   try {
     const hash=await stateHash(state)
     const row=await rpc<SavedState|null>('cfa_oauth_consume',{p_hash:hash})
-    if(!row)return back('expired',cleanup)
+    if(!row||!await releaseUserAllowed(server,row.actorId))return back('expired',cleanup)
     const proof=await secure.open<string|{verifier:string;analytics:boolean}>(row.verifier,'state:'+hash)
     analytics=typeof proof==='object'&&proof.analytics===true
     if(analytics) {
@@ -136,6 +137,7 @@ Deno.serve(async(request)=>{
   try {
     const {data,error}=await caller.auth.getUser(token)
     if(error||!data.user)return reply({error:'Sign in required'},401)
+    if(!await releaseUserAllowed(server,data.user.id))return reply({error:'Release access unavailable'},403)
     const input=await readJson(request,4096).catch(()=>null)
     if(!input||typeof input!=='object'||Array.isArray(input))return reply({error:'Invalid request'},400)
     const {brandId,accountId,action}=input as Record<string,unknown>

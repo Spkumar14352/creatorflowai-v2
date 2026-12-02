@@ -1,3 +1,4 @@
+import releaseCapabilities from '../../../docs/release-capabilities.json'
 import {useEffect,useState,type FormEvent} from 'react'
 import {Link,NavLink,useLocation} from 'react-router-dom'
 import type {SupabaseClient} from '@supabase/supabase-js'
@@ -83,6 +84,38 @@ function ReleaseObservations({client}:{client:SupabaseClient}) {
      </li>)}</ul>:<p className="text-sm text-muted">Configuration required. No scheduler observations recorded.</p>}
     </>}
    <p className="text-sm text-muted">Hosted Auth, provider credentials, off-site backups and staging release checks require acceptance evidence.</p>
+ </section>
+}
+
+type BetaSummary = {mode: string; environment: string; approvedTesters: number; projectLimit: number | null}
+
+function BetaReadiness({client}:{client:SupabaseClient}) {
+ const [data,setData]=useState<BetaSummary|null>(null)
+ const [error,setError]=useState(false)
+ useEffect(()=>{
+   const abort=new AbortController()
+   void client.rpc('cfa_release_control_summary').abortSignal(abort.signal).then(({data,error})=>{
+     if(abort.signal.aborted)return
+     setError(Boolean(error||!data))
+     if(data&&!error)setData(data)
+   })
+   return ()=>abort.abort()
+ },[client])
+ return <section className="studio-panel grid gap-3">
+   <h2>Beta access controls</h2>
+   {error?<p role="alert">Release controls could not be verified.</p>:!data?<p role="status">Checking release controls…</p>:
+   <dl className="grid gap-2 sm:grid-cols-2">{Object.entries({
+     'Database configuration':data.environment,'Access mode':data.mode.replaceAll('_',' '),
+     'Eligible testers':data.approvedTesters,'Active projects per workspace':data.projectLimit??'No beta-specific limit configured',
+   }).map(([name,value])=><div key={name}><dt className="text-sm text-muted">{name}</dt><dd>{value}</dd></div>)}</dl>}
+   <h3>Hosted acceptance</h3>
+   <p>Private beta, public beta and commercial launch require hosted evidence and owner approval.</p>
+   <ul className="grid gap-2 text-sm">
+     {releaseCapabilities.map((capability)=><li key={capability.id}>
+       <strong>{capability.name}</strong> · {capability.hostedVerification} · {capability.approvedAvailability}
+       <p className="text-muted">{capability.blocker}</p>
+     </li>)}
+   </ul>
  </section>
 }
 
@@ -367,7 +400,7 @@ export function Admin({client}:{client:SupabaseClient}) {
             <OutcomeChart metrics={current.metrics} />
             <p className="text-sm text-muted">Current balances and queues are point-in-time totals. Active-user activity, commercial revenue and recurring metrics are unavailable.</p>
           </>}
-          {path==='security'&&<><Readiness client={client} /><ReleaseObservations client={client} /></>}
+          {path==='security'&&<><Readiness client={client} /><BetaReadiness client={client} /><ReleaseObservations client={client} /></>}
           {path==='agents'&&<OperationsDraft client={client} modules={access.modules} />}
           {current?.rows&&<section className="studio-panel grid min-w-0 gap-3">
             {!rows.length?<p>No matching records.</p>:<div className="overflow-x-auto">

@@ -36,3 +36,7 @@ Run on a dedicated CreatorFlowAI V2 staging project with disposable identities, 
 ## Phase 7E release acceptance
 
 Run the production and readiness preflights in V2 staging. Verify the scheduler's exclusive lane leases with independent operator processes, confirm sanitized logs, and test bounded shutdown and recovery. Verify a five-minute render only on an explicitly enabled host with the approved private storage limits. Repeat the full hosted user journey, using fixture content and separately authorized provider tasks. Run a staged backup and restore with managed Auth, private Storage and ledger checks. Record outcomes against the [release gates](RELEASE_ACCEPTANCE.md).
+
+## Phase 7F
+
+Install [private beta controls](PRIVATE_BETA_SETUP.md) only in V2 staging and record the provider-free topic-to-export result in [hosted evidence](HOSTED_ACCEPTANCE_EVIDENCE.md).

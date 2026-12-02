@@ -1,3 +1,4 @@
+import { releaseUserAllowed } from '../_shared/release-access.ts'
 import {readJson} from '../_shared/request-body.ts'
 import {createClient} from 'npm:@supabase/supabase-js@2.119.2'
 import {vault} from '../_shared/google-publishing.ts'
@@ -36,6 +37,7 @@ Deno.serve(async(request)=>{
   try {
     const {data,error}=await caller.auth.getUser(token)
     if(error||!data.user)return reply({error:'Sign in required'},401)
+    if(!await releaseUserAllowed(server,data.user.id))return reply({error:'Release access unavailable'},403)
     const value=object(await readJson(request,180000).catch(()=>null))
     if(!value)return reply({error:'Invalid input'},400)
     const actor=data.user.id

@@ -1,3 +1,4 @@
+import { releaseUserAllowed } from '../_shared/release-access.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
 import { checksum, createUploadHandler, UploadError } from './handler.ts'
 
@@ -22,7 +23,7 @@ Deno.serve(createUploadHandler(origins, (token) => {
   return {
     async authenticate() {
       const { data, error } = await caller.auth.getUser(token)
-      return error ? null : data.user?.id ?? null
+      return !error && data.user && await releaseUserAllowed(server,data.user.id) ? data.user.id : null
     },
     async persist(actor, upload) {
       async function save(finalize: boolean) {
