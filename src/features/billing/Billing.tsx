@@ -1,3 +1,4 @@
+import {Subscriptions} from './Subscriptions'
 import {useEffect,useRef,useState} from 'react'
 import {Link} from 'react-router-dom'
 import {FunctionsHttpError,type SupabaseClient} from '@supabase/supabase-js'
@@ -196,7 +197,7 @@ export function Billing({client,workspace,workspaceName}:{client:SupabaseClient;
       {section==='Overview'&&<>
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
-            ['Current plan','Existing workspace access'],['Subscription','No recurring subscription'],
+            ['Existing access','Workspace access'],['Subscription','See Subscription tab'],
             ['Available credits',number(data.balance.available)],['Reserved credits',number(data.balance.reserved)],
           ].map(([label,value])=><div className="studio-panel" key={label}><dt className="text-sm text-muted">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
         </dl>
@@ -216,13 +217,13 @@ export function Billing({client,workspace,workspaceName}:{client:SupabaseClient;
           <section className="studio-panel grid gap-3"><h2>Subscription plans</h2>
             <label>Billing cycle<select value={cycle} onChange={(event)=>setCycle(event.target.value as typeof cycle)}>
               <option value="monthly">Monthly</option><option value="annual">Annual</option></select></label>
-            <p className="text-sm text-muted">Recurring checkout is unavailable pending merchant eligibility and staging verification.</p>
+            <p className="text-sm text-muted">Configured staging offers can be requested from the Subscription tab.</p>
             {!plans.length&&<p>No configured plan versions for this cycle.</p>}
             <ul className="grid gap-3 sm:grid-cols-2">{plans.map((plan)=><li className="rounded-card bg-raised p-4" key={plan.id}>
               <h3>{plan.name}</h3><p>{plan.description}</p><p>{money(plan.amount_minor)} · {number(plan.credits)} included credits</p>
               {Object.entries(plan.entitlements).flatMap(([key,value])=>catalogTerms[key]&&(typeof value==='number'||typeof value==='string')?
                 [<p className="text-sm" key={key}>{catalogTerms[key]} · {value}</p>]:[])}
-              <p className="text-sm text-muted">Catalog revision {plan.version} · Purchase unavailable</p>
+              <p className="text-sm text-muted">Catalog revision {plan.version}</p>
             </li>)}</ul>
           </section>
           <section className="studio-panel grid gap-3"><h2>Credit packs</h2>
@@ -293,11 +294,7 @@ export function Billing({client,workspace,workspaceName}:{client:SupabaseClient;
           </div>
         </li>)}</ul>
       </section>}
-      {section==='Subscription'&&<section className="studio-panel grid gap-3"><h2>Subscription management</h2>
-        <p>This workspace uses existing access. There is no verified recurring subscription, renewal, or cancellation record.</p>
-        <p>Recurring activation and plan changes require verified merchant eligibility, approved terms and a separate rollout.</p>
-        <button className="studio-secondary w-fit" onClick={()=>setSection('Plans and pricing')}>View plan catalog</button>
-      </section>}
+      {section==='Subscription'&&<Subscriptions key={workspace} client={client} workspace={workspace} />}
     </div>}
     {receipt&&receiptAvailable(receipt)&&<section className="studio-panel grid gap-2">
       <h2>Verified test payment receipt</h2>

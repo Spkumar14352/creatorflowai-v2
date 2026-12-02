@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { YoutubeReviewFields, blankYoutube, youtubeMetadata } from './YoutubeReviewFields'
 import { getSources, type Source } from '../creative/data'
 import type { Project } from '../studio/data'
-import { checks,decisionState,loadReviews,orderedDecisions,timeLabel,verifiedPreview,
+import { checks,decisionState,loadReviews,orderedDecisions,timeLabel,verifiedPreview,verifiedVideoStream,
   type Comment,type Review,type Reviewer } from './data'
 
 type Scope={client:SupabaseClient;brandId:string}
@@ -28,6 +28,16 @@ function ExactPreview({client,brandId,item,onVerified,onTime,seek}:{client:Supab
     if(!attempt)return
     const controller=new AbortController()
     let temporary=''
+    const artifact=item.asset_versions
+    if(artifact?.size_bytes&&artifact.size_bytes>8388608&&item.file_checksum){
+      void verifiedVideoStream(client,brandId,artifact,item.file_checksum,
+        AbortSignal.any([controller.signal,AbortSignal.timeout(90000)])).then((signed)=>{
+        if(!controller.signal.aborted){setUrl(signed);onVerified?.(true)}
+      },(failure:unknown)=>{
+        if(!controller.signal.aborted)setError(failure instanceof Error?failure.message:'Preview unavailable.')
+      })
+      return()=>controller.abort()
+    }
     void verifiedPreview(client,brandId,item,AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])).then((blob)=>{
       if(controller.signal.aborted)return
       temporary=URL.createObjectURL(blob)

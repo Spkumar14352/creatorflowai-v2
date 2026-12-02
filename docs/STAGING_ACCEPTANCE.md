@@ -24,3 +24,11 @@ Run on a dedicated CreatorFlowAI V2 staging project with disposable identities, 
 3. With separately approved live-test budgets, test one exact OpenAI BYOK prompt with a restricted account. Confirm no platform wallet movement and record only authoritative provider usage. In a configured local environment, verify installed Ollama model discovery, an outbound claim, a valid draft, and revoked worker behavior.
 4. Test simultaneous paid workflow reservations with independent database clients. Verify one cannot exceed the same approved ceiling, and that release and settlement use the existing ledger. Test exact storyboard attachment, wrong project, wrong checksum and revoked reviewer.
 5. Run a verified short-duration render and review in staging using independently authorized media. Keep unavailable providers, local tools and live publishing disabled.
+
+## Phase 7D social and billing
+
+1. Confirm the V2 staging database, installed Phase 7C schema and approved test merchant. Run the read-only social and commercial preflight before and after any approved migration.
+2. Verify the existing private YouTube OAuth flow. Pause an approved upload after an acknowledged chunk, recover the existing session, and confirm exactly one channel video and correct Planner state. Revoke an approval before sending bytes and confirm it blocks dispatch.
+3. Verify separate analytics consent and compare supported counters to the real staged channel. Confirm missing values are omitted and disconnect follows the existing retention controls.
+4. In an independently approved Razorpay test account, verify immutable catalog terms, subscription authorization, authoritative activation, first and subsequent paid cycles, stale observation handling, duplicate webhook deliveries, and terminal status. Check the existing wallet records once per verified payment. Confirm a browser redirect and malformed invoice grant zero credits.
+5. Require independent Meta account, app review and API contract acceptance before exposing any controls. Keep live commercial billing and social publishing gated.

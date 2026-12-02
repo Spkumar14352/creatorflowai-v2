@@ -2,7 +2,7 @@ import { useEffect,useRef,useState } from 'react'
 import { Link,useSearchParams } from 'react-router-dom'
 import { type SupabaseClient,FunctionsHttpError } from '@supabase/supabase-js'
 import { supabaseConfig } from '../../lib/supabase/client'
-import { verifiedArtifactBlob } from '../approvals/data'
+import { verifiedArtifactBlob,verifiedVideoStream } from '../approvals/data'
 import { localParts,toInstant } from '../planner/dates'
 import type { Project } from '../studio/data'
 import { privacyLabels,publishingStates,type YoutubeMetadata } from './metadata'
@@ -22,6 +22,7 @@ const configured=new Set(['development_testing','staging_verified','available'])
 const defaultZone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'
 const zones=[...new Set([defaultZone,'UTC','Asia/Kolkata',...Intl.supportedValuesOf('timeZone')])]
 const failureLabels:Record<string,string>={
+  duplicate_submission:'Another record already submitted this export to the same destination and visibility. Reconcile that record first.',
   approval_changed:'The approval or authorized role changed. Review the latest artifact and settings.',
   connection_unavailable:'Verify the channel connection, granted permissions, and environment configuration.',
   ambiguous:'The provider response was inconclusive. Review the persisted upload session before retrying.',
@@ -34,7 +35,7 @@ const failureLabels:Record<string,string>={
 }
 
 async function loadWorkspace(client:SupabaseClient,brandId:string,signal:AbortSignal) {
-  const [configuration,accounts,options,jobs,items]=await Promise.all([
+  const [configuration,accounts,options,jobs,items,progress]=await Promise.all([
     client.from('publishing_provider_config').select('platform,readiness,private_only').abortSignal(signal)
       .overrideTypes<Config[],{merge:false}>(),
     client.from('social_accounts').select('id,platform,display_name,external_account_id,connection_state,profile_url,scopes,verified_at,token_expires_at,created_at')
@@ -45,32 +46,43 @@ async function loadWorkspace(client:SupabaseClient,brandId:string,signal:AbortSi
     client.from('planner_items').select('id,project_id,title,planned_at,timezone,status').eq('brand_id',brandId)
       .not('project_id','is',null).order('created_at',{ascending:false}).limit(100).abortSignal(signal)
       .overrideTypes<PlannerItem[],{merge:false}>(),
+    client.rpc('cfa_youtube_upload_progress',{p_brand:brandId}).abortSignal(signal),
   ])
   if(configuration.error||accounts.error||options.error||jobs.error||items.error)throw new Error('Could not load publishing. Confirm the migration and retry.')
   return {configuration:configuration.data,accounts:accounts.data,options:Array.isArray(options.data)?options.data as Option[]:[],
-    jobs:jobs.data,items:items.data}
+    jobs:jobs.data,items:items.data,progress:progress.error?{}:progress.data as Record<string,number>}
 }
 
 function ReviewVideo({client,brandId,option}:{client:SupabaseClient;brandId:string;option:Option}) {
   const [preview,setPreview]=useState('')
   const [error,setError]=useState('')
   const [attempt,setAttempt]=useState(0)
+  const streamed=option.size_bytes>8388608
   useEffect(()=>{
     if(!attempt)return
     const controller=new AbortController()
     let url=''
+    if(streamed){
+      void verifiedVideoStream(client,brandId,{
+        id:option.version_id,asset_id:option.asset_id,mime_type:'video/mp4',size_bytes:option.size_bytes,version_no:0,
+      },option.checksum,AbortSignal.any([controller.signal,AbortSignal.timeout(90000)])).then((signed)=>{
+        if(!controller.signal.aborted)setPreview(signed)
+      },()=>{if(!controller.signal.aborted)setError('Authorized stream unavailable.')})
+      return()=>controller.abort()
+    }
     void verifiedArtifactBlob(client,brandId,{
       id:option.version_id,asset_id:option.asset_id,mime_type:'video/mp4',size_bytes:option.size_bytes,version_no:0,
     },option.checksum,AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])).then((blob)=>{
       if(!controller.signal.aborted){url=URL.createObjectURL(blob);setPreview(url)}
     },(failure)=>{if(!controller.signal.aborted)setError(failure instanceof Error?failure.message:'Preview unavailable.')})
     return()=>{controller.abort();if(url)URL.revokeObjectURL(url)}
-  },[attempt,brandId,client,option])
+  },[attempt,brandId,client,option,streamed])
   return <div className="grid gap-2">
     {preview?<video className="w-full rounded-card bg-black" src={preview} controls />:
       <button className="studio-secondary w-fit" disabled={Boolean(attempt&&!error)} onClick={()=>{setError('');setAttempt((n)=>n+1)}}>
         {error?'Retry preview':attempt?'Verifying…':'Preview exact export'}
       </button>}
+    {streamed&&<p className="text-xs text-muted">The preview verifies SHA-256 incrementally. The worker checks the approved file again before uploading.</p>}
     {error&&<p role="alert" className="text-sm">{error}</p>}
   </div>
 }
@@ -313,6 +325,7 @@ export function PublishingStudio({client,brandId,projects}:{client:SupabaseClien
         <ul className="divide-y divide-line">
           {jobs.map((job)=><li key={job.id} className="grid gap-2 py-4">
             <p className="break-words font-semibold">{job.metadata?.title||'Publishing record'} · {publishingStates[job.status]??job.status}</p>
+            {data.progress?.[job.id]>0&&<p className="text-sm text-muted">{data.progress[job.id].toLocaleString()} bytes acknowledged by YouTube</p>}
             <p className="text-xs text-muted">
               {job.scheduled_at?`Planned ${localParts(new Date(job.scheduled_at),job.timezone).replace('T',' ')} ${job.timezone} · `:''}
               {job.attempt_count} worker attempts

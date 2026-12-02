@@ -90,3 +90,7 @@ Adds opt-in resumable MP4/WAV ingest, private previews, mixed timeline playback,
 ### Phase 7C AI execution
 
 Adds opt-in OpenAI text BYOK, scoped Ollama workers, attributed Assistant workflow spending and reviewed-storyboard attachments. Provider requests and local model execution require staging verification. [Phase 7C status](docs/PHASE_7C.md)
+
+### Phase 7D publishing and billing
+
+Adds recoverable chunked YouTube uploads and a gated Razorpay test subscription and renewal flow. Hosted acceptance, Meta publishing and analytics, and live commercial billing remain pending. [Phase 7D status](docs/PHASE_7D.md)

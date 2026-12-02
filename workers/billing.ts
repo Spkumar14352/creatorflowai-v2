@@ -1,3 +1,4 @@
+import {razorpaySubscriptions,type SubscriptionTerms} from '../supabase/functions/_shared/razorpay-subscriptions.ts'
 import {createClient} from '@supabase/supabase-js'
 import {bind,razorpay,testMode,uuidPattern,verifyAndRecord,type Purchase,type Rpc} from '../supabase/functions/_shared/razorpay.ts'
 
@@ -12,14 +13,17 @@ if(process.env.CFA_ENABLE_BILLING!=='true'||!key||!testMode(process.env.CFA_BILL
 const client=createClient(required('SUPABASE_URL'),required('SUPABASE_SERVICE_ROLE_KEY'),{
   auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
 })
-const provider=razorpay(key,required('RAZORPAY_KEY_SECRET'))
+const keySecret=required('RAZORPAY_KEY_SECRET')
+const provider=razorpay(key,keySecret)
+const subscriptions=razorpaySubscriptions(key,keySecret)
+const subscriptionEnabled=process.env.CFA_ENABLE_TEST_SUBSCRIPTIONS==='true'
 const rpc:Rpc=async(name,args={})=>{
   const {data,error}=await client.rpc(name,args).abortSignal(AbortSignal.timeout(10000))
   if(error)throw new Error('Database operation could not be confirmed')
   return data
 }
 type Event={event_id:string;lease:string;event_type:string;provider_order_id:string|null;
-  provider_payment_id:string|null;provider_refund_id:string|null}
+  provider_payment_id:string|null;provider_refund_id:string|null;provider_subscription_id?:string|null}
 const get=(id:string|null,order:string|null=null)=>rpc<Purchase|null>('cfa_billing_order',{p_id:id,p_external:order})
 
 async function resolve(id:string) {
@@ -62,11 +66,57 @@ async function reconcile(purchase:Purchase,expected?:string|null,refundId?:strin
   if(['reconciliation_required','refund_review'].includes(state))return 'review'
   return 'completed'
 }
+async function reconcileSubscription(id:string,payment:string|null) {
+  if(!subscriptionEnabled)throw new Error('Test subscriptions are disabled')
+  const terms=await rpc<SubscriptionTerms|null>('cfa_test_subscription_work',{p_id:id,p_action:'reconcile'})
+  if(!terms)throw new Error('Test subscription unavailable')
+  // Capture the observation boundary before the read so a slow older fetch cannot replace a newer one.
+  const observed=new Date().toISOString()
+  const state=await subscriptions.observe(terms)
+  await rpc('cfa_test_subscription_status',{p_id:id,p_external:state.id,p_plan:terms.external_plan,p_state:state.state,
+    p_start:state.start,p_end:state.end,p_renewal:state.renewal,p_observed:observed})
+  if(payment){
+    const receipt=await subscriptions.renewal(terms,payment)
+    await rpc('cfa_test_subscription_fulfill',{p_id:id,p_external:state.id,p_plan:terms.external_plan,
+      p_invoice:receipt.invoice,p_order:receipt.order,p_payment:receipt.payment,p_amount:terms.amount_minor,
+      p_currency:terms.currency,p_start:receipt.start,p_end:receipt.end})
+  }
+}
+
+async function createSubscription(id:string) {
+  if(!subscriptionEnabled)throw new Error('Test subscriptions are disabled')
+  const terms=await rpc<SubscriptionTerms|null>('cfa_test_subscription_work',{p_id:id,p_action:'create'})
+  if(!terms)throw new Error('No eligible new subscription request')
+  try {
+    const response=await subscriptions.create(terms)
+    await rpc('cfa_test_subscription_bind',{p_id:id,p_external:response.id,p_plan:terms.external_plan,p_url:response.url})
+  } catch {
+    await rpc('cfa_test_subscription_hold',{p_id:id})
+    throw new Error('Creation is uncertain. Reconcile the original request before any new submission.')
+  }
+}
+
+async function recoverSubscription(id:string,external:string) {
+  if(!subscriptionEnabled)throw new Error('Test subscriptions are disabled')
+  const terms=await rpc<SubscriptionTerms|null>('cfa_test_subscription_work',{p_id:id,p_action:'recover_bind'})
+  if(!terms)throw new Error('No recoverable subscription request')
+  const state=await subscriptions.recover(terms,external)
+  await rpc('cfa_test_subscription_bind',{p_id:id,p_external:state.id,p_plan:terms.external_plan,p_url:state.url})
+  await reconcileSubscription(id,null)
+}
+
 async function claim() {
   const event=await rpc<Event|null>('cfa_billing_claim_event')
   if(!event){console.log('No billing event due.');return}
   let result='retry'
   try {
+    if(event.provider_subscription_id){
+      const id=await rpc<string|null>('cfa_test_subscription_lookup',{p_external:event.provider_subscription_id})
+      if(id){
+        await reconcileSubscription(id,event.event_type==='subscription.charged'?event.provider_payment_id:null)
+        result='completed'
+      }
+    } else {
     const payment=event.provider_payment_id?await provider.payment(event.provider_payment_id):null
     const order=payment?.order??event.provider_order_id
     let local=order&&(!event.provider_order_id||event.provider_order_id===order)?await get(null,order):null
@@ -82,6 +132,7 @@ async function claim() {
         result='review'
       } else result=await reconcile(local,payment?.id,event.provider_refund_id)
     }
+    }
   } catch {
     console.error('Billing event needs retry or operator review.')
   }
@@ -90,11 +141,14 @@ async function claim() {
   console.log('Billing event · '+result)
 }
 try {
-  const [command,id]=process.argv.slice(2)
+  const [command,id,payment]=process.argv.slice(2)
   if(command==='claim')await claim()
   else if(command==='recover')console.log('Recovered webhook leases: '+await rpc<number>('cfa_billing_recover'))
   else if(command==='reconcile'&&id&&uuidPattern.test(id))console.log('Billing order · '+await reconcile(await resolve(id)))
-  else throw new Error('Use claim, recover, or reconcile PURCHASE_UUID')
+  else if(command==='subscription-create'&&id&&uuidPattern.test(id))await createSubscription(id)
+  else if(command==='subscription-reconcile'&&id&&uuidPattern.test(id))await reconcileSubscription(id,payment??null)
+  else if(command==='subscription-bind'&&id&&uuidPattern.test(id)&&payment)await recoverSubscription(id,payment)
+  else throw new Error('Use claim, recover, reconcile PURCHASE_UUID, subscription-create SUBSCRIPTION_UUID, subscription-bind SUBSCRIPTION_UUID PROVIDER_ID, or subscription-reconcile SUBSCRIPTION_UUID [PAYMENT_ID]')
 } catch(error) {
   console.error(error instanceof Error?error.message:'Billing reconciliation failed')
   process.exitCode=1

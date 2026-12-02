@@ -1,7 +1,11 @@
 import { createClient } from '@supabase/supabase-js'
-import { createGoogle, credentialContext, digest, ProviderError, uploadEndpoint, vault,
+import { createGoogle, credentialContext, ProviderError, uploadEndpoint, vault,
   type Credentials,type YoutubeSettings } from '../supabase/functions/_shared/google-publishing.ts'
-import { verifyMp4 } from './publishing/validate.ts'
+import { verifyMp4File } from './publishing/validate.ts'
+import { mkdtemp,open,rm,statfs } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { cachePrivateMedia } from './media-stream.ts'
 
 function required(name:string) {
   const value=process.env[name]
@@ -9,7 +13,11 @@ function required(name:string) {
   return value
 }
 if(process.env.CFA_ENABLE_YOUTUBE_WORKER!=='true')throw new Error('YouTube worker is disabled')
-const server=createClient(required('SUPABASE_URL'),required('SUPABASE_SERVICE_ROLE_KEY'),{
+const supabaseUrl=required('SUPABASE_URL')
+const storageOrigin=new URL(supabaseUrl).origin
+const maxBytes=Number(process.env.CFA_YOUTUBE_MAX_UPLOAD_BYTES??8388608)
+if(!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>67108864)throw new Error('Invalid YouTube worker byte limit')
+const server=createClient(supabaseUrl,required('SUPABASE_SERVICE_ROLE_KEY'),{
   auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
 })
 const google=createGoogle({
@@ -18,7 +26,7 @@ const google=createGoogle({
 const secure=await vault(required('CFA_PUBLISHING_VAULT_KEY'))
 type Artifact={path:string;checksum:string;size:number;settings:YoutubeSettings}
 type Work={id:string;brandId:string;accountId:string;lease:string;status:string;postId:string|null;size:number|null;
-  uploadRef:string|null;artifact:Artifact|null;settings:YoutubeSettings}
+  uploadRef:string|null;acknowledgedBytes:number;artifact:Artifact|null;settings:YoutubeSettings}
 
 async function rpc<T>(name:string,args:Record<string,unknown>) {
   const {data,error}=await server.rpc(name,args)
@@ -62,21 +70,30 @@ async function inspect(job:Work,id:string,credentials:{access:string;external:st
   console.log('Publishing job '+job.id+' · '+result)
 }
 
-async function artifactBytes(job:Work,asset:Artifact) {
-  const response=await server.storage.from('cfa-private-media').download(asset.path)
-  if(response.error||!response.data||response.data.size!==asset.size) {
-    await move(job,'hold','artifact_unavailable')
-    return null
+async function prepareArtifact(job:Work,asset:Artifact,directory:string) {
+  if(!Number.isSafeInteger(asset.size)||asset.size<1||asset.size>maxBytes||asset.size!==job.size||
+    !/^[a-f0-9]{64}$/.test(asset.checksum)||!new RegExp('^'+job.brandId+'/(?:[a-f0-9-]{36}/){2}source\\.mp4$').test(asset.path)) {
+    await move(job,'hold','unsupported_media');return false
   }
-  const bytes=new Uint8Array(await response.data.arrayBuffer())
-  if(await digest(bytes)!==asset.checksum){await move(job,'hold','checksum_mismatch');return null}
-  if(!await verifyMp4(bytes)){await move(job,'hold','unsupported_media');return null}
-  return bytes
+  const disk=await statfs(directory)
+  if(disk.bavail*disk.bsize<asset.size*2){await move(job,'hold','artifact_unavailable');return false}
+  const response=await server.storage.from('cfa-private-media').createSignedUrl(asset.path,60)
+  if(response.error||!response.data){await move(job,'hold','artifact_unavailable');return false}
+  try {
+    await cachePrivateMedia(response.data.signedUrl,storageOrigin,join(directory,'source.mp4'),{
+      bytes:asset.size,checksum:asset.checksum,mime:'video/mp4',
+    })
+  } catch {await move(job,'hold','checksum_mismatch');return false}
+  if(!await verifyMp4File(directory)){await move(job,'hold','unsupported_media');return false}
+  return true
 }
+const recordOffset=(job:Work,offset:number)=>rpc('cfa_record_youtube_offset',
+  {p_job:job.id,p_lease:job.lease,p_offset:offset})
 
 async function processJob(resume:string|null) {
   const job=await rpc<Work|null>('cfa_claim_publishing',{p_resume:resume})
   if(!job){console.log('No eligible publishing jobs.');return}
+  let directory:string|undefined
   try {
     if(!job.postId&&job.settings.privacy!=='private'&&process.env.CFA_YOUTUBE_ALLOW_NONPRIVATE!=='true') {
       await move(job,'hold','connection_unavailable');return
@@ -90,7 +107,9 @@ async function processJob(resume:string|null) {
     if(reference&&savedSize) {
       const status=await google.session(reference,credentials.access,savedSize)
       if(status.id){await move(job,'accepted',status.id);await inspect(job,status.id,credentials);return}
+      if(status.offset<job.acknowledgedBytes)throw new ProviderError('session_unavailable')
       offset=status.offset
+      await recordOffset(job,offset)
     }
     if(!job.artifact) {
       if(job.status==='validating')await move(job,'begin')
@@ -98,16 +117,23 @@ async function processJob(resume:string|null) {
       return
     }
     if(!reference&&job.status!=='validating'){await move(job,'hold','session_unavailable');return}
-    const bytes=await artifactBytes(job,job.artifact)
-    if(!bytes)return
+    directory=await mkdtemp(join(tmpdir(),'cfa-youtube-'))
+    if(!await prepareArtifact(job,job.artifact,directory))return
+    const size=job.artifact.size
     if(!reference) {
       if(!await move(job,'begin'))return
-      reference=await google.startUpload(credentials.access,bytes.length,job.settings)
+      reference=await google.startUpload(credentials.access,size,job.settings)
       await move(job,'session',await secure.seal(reference,'upload:'+job.id))
     }
     if(!await move(job,'before_bytes'))return
-    const uploaded=await google.session(reference,credentials.access,bytes.length,bytes,offset)
-    if(!uploaded.id){await move(job,'wait');return}
+    const chunk=new Uint8Array(Math.min(2*1024*1024,size-offset))
+    const file=await open(join(directory,'source.mp4'),'r')
+    try {
+      const read=await file.read(chunk,0,chunk.length,offset)
+      if(read.bytesRead!==chunk.length)throw new ProviderError('ambiguous')
+    } finally {await file.close()}
+    const uploaded=await google.uploadChunk(reference,credentials.access,size,chunk,offset)
+    if(!uploaded.id){await recordOffset(job,uploaded.offset);await move(job,'wait');return}
     await move(job,'accepted',uploaded.id)
     await inspect(job,uploaded.id,credentials)
   } catch(error) {
@@ -117,7 +143,7 @@ async function processJob(resume:string|null) {
     catch { console.error('Lease expired or state changed. Inspect the existing job before continuing.') }
     console.error('Publishing job '+job.id+' · '+safeCode)
     process.exitCode=1
-  }
+  } finally {if(directory)await rm(directory,{recursive:true,force:true})}
 }
 
 const [action,id]=process.argv.slice(2)
@@ -126,7 +152,7 @@ try {
   if(action==='claim')await processJob(null)
   else if(action==='resume'&&id&&uuid.test(id))await processJob(id)
   else if(action==='poll') {
-    const {data,error}=await server.from('publishing_jobs').select('id').eq('status','processing').not('authorized_at','is',null).order('updated_at').limit(5)
+    const {data,error}=await server.from('publishing_jobs').select('id').in('status',['processing','uploading']).not('authorized_at','is',null).order('updated_at').limit(5)
     if(error)throw new Error('Could not read processing jobs')
     for(const job of data)await processJob(job.id)
   } else throw new Error('Use claim, poll, or resume JOB_UUID')

@@ -1,3 +1,4 @@
+import {boundedJson} from '../text-execution.ts'
 import { dateOnly, metricCatalog, type Metric, type Values } from '../../src/features/analytics/metrics.ts'
 
 type Fault='transient'|'rate_limited'|'permission_required'|'invalid_report'
@@ -48,7 +49,7 @@ export function youtubeAnalytics(fetcher=fetch) {
     if(response.status===429)throw new AnalyticsError('rate_limited')
     if(response.status===401)throw new AnalyticsError('permission_required')
     if(response.status===403) {
-      const body=await response.json().catch(()=>null)
+      const body=await boundedJson(response,65536).catch(()=>null)
       if(['quotaExceeded','dailyLimitExceeded','rateLimitExceeded','userRateLimitExceeded'].includes(body?.error?.errors?.[0]?.reason)) {
         throw new AnalyticsError('rate_limited')
       }
@@ -56,7 +57,7 @@ export function youtubeAnalytics(fetcher=fetch) {
     }
     if(response.status>=500)throw new AnalyticsError('transient')
     if(!response.ok)throw new AnalyticsError('invalid_report')
-    try {return await response.json() as unknown} catch {throw new AnalyticsError('invalid_report')}
+    try {return await boundedJson(response,262144) as unknown} catch {throw new AnalyticsError('invalid_report')}
   }
   return {
     async content(token:string,video:string,channel:string) {

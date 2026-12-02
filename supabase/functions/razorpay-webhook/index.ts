@@ -1,3 +1,4 @@
+import {subscriptionEnvelope} from '../_shared/razorpay-subscriptions.ts'
 import {createClient} from 'npm:@supabase/supabase-js@2.119.2'
 import {envelope,fingerprint,readBody,testMode,validSignature} from '../_shared/razorpay.ts'
 
@@ -15,7 +16,15 @@ Deno.serve(async(request)=>{
     const bytes=await readBody(request,262144)
     if(!await validSignature(secret,bytes,request.headers.get('x-razorpay-signature')))
       return new Response(null,{status:401})
-    const event=envelope(JSON.parse(new TextDecoder().decode(bytes)))
+    const payload=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+    const subscription=subscriptionEnvelope(payload)
+    if(subscription){
+      if(Deno.env.get('CFA_ENABLE_TEST_SUBSCRIPTIONS')!=='true')return new Response(null,{status:503})
+      const {data,error}=await client.rpc('cfa_test_subscription_ingest',{p_event:eventId,p_hash:await fingerprint(bytes),
+        p_type:subscription.type,p_subscription:subscription.subscription,p_payment:subscription.payment})
+      return new Response(null,{status:error?503:data?204:409})
+    }
+    const event=envelope(payload)
     if(!event)return new Response(null,{status:204})
     const {data,error}=await client.rpc('cfa_billing_ingest',{p_event:eventId,p_hash:await fingerprint(bytes),
       p_type:event.type,p_order:event.order,p_payment:event.payment,p_refund:event.refund})
