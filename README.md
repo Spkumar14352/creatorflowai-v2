@@ -66,3 +66,7 @@ The Agent Manager provides a 40-role catalog and durable, human-authorized workf
 ### Phase 5D content analytics
 
 The Analytics workspace reports verified YouTube measurements when staging is configured. It includes source management, scoped reporting, observational experiments and a zero-credit Analytics Agent. Live YouTube acceptance and other platform adapters remain pending. [Phase 5D setup and metric catalog](docs/PHASE_5D.md)
+
+### Phase 6A billing
+
+The Billing workspace supports an operator-configured Razorpay INR test credit-pack flow, workspace ledger reporting and verified test receipts. Recurring and live checkout remain disabled. [Setup and readiness](docs/PHASE_6A.md)
