@@ -47,6 +47,45 @@ function commands(page:string,row:Row|null):Command[] {
   return []
 }
 
+type Observation = {
+ scheduler:{lane:string;last_started_at:string;last_finished_at:string|null;last_outcome:string|null;elapsed_ms:number|null}[]
+ generationQueued:number;oldestGeneration:string|null;generationFailures24h:number;renderQueued:number
+ publishReconciliation:number;billingReconciliation:number;privateStorage:boolean;recordedAssetBytes:number
+}
+function ReleaseObservations({client}:{client:SupabaseClient}) {
+ const [data,setData]=useState<Observation|null>(null)
+ const [error,setError]=useState(false)
+ const [revision,refresh]=useState(0)
+ useEffect(()=>{
+   const abort=new AbortController()
+   void client.rpc('cfa_release_observations').abortSignal(abort.signal).then(({data,error})=>{
+     if(abort.signal.aborted)return
+     if(error||!data){setData(null);setError(true)}
+     else {setError(false);setData(data)}
+   })
+   return ()=>abort.abort()
+ },[client,revision])
+ return <section className="studio-panel grid gap-3">
+   <div className="flex flex-wrap items-center justify-between gap-2">
+     <h2>Release observations</h2><button className="studio-secondary" onClick={()=>refresh((value)=>value+1)}>Refresh observations</button>
+   </div>
+   {error?<p role="alert">Current observations are unavailable.</p>:!data?<p role="status">Loading observations…</p>:<>
+     <dl className="grid gap-2 sm:grid-cols-2">{Object.entries({
+       'Queued generation':data.generationQueued,'Oldest queued generation':data.oldestGeneration?new Date(data.oldestGeneration).toLocaleString():'Queue empty',
+       'Generation failures in 24 hours':data.generationFailures24h,'Queued profile renders':data.renderQueued,
+       'Publishing reconciliation':data.publishReconciliation,'Billing reconciliation':data.billingReconciliation,
+       'Recorded verified asset bytes':data.recordedAssetBytes,'Media bucket':data.privateStorage?'Private bucket observed':'Configuration required',
+     }).map(([key,value])=><div key={key}><dt className="text-sm text-muted">{key}</dt><dd>{value}</dd></div>)}</dl>
+     <h3>Scheduler observations</h3>
+     {data.scheduler.length?<ul className="grid gap-1 text-sm">{data.scheduler.map((row)=><li key={row.lane}>
+       {row.lane} · {row.last_outcome??'Awaiting result'}{row.elapsed_ms===null?'':' · '+row.elapsed_ms+' ms'}
+       {row.last_finished_at?' · '+new Date(row.last_finished_at).toLocaleString():''}
+     </li>)}</ul>:<p className="text-sm text-muted">Configuration required. No scheduler observations recorded.</p>}
+    </>}
+   <p className="text-sm text-muted">Hosted Auth, provider credentials, off-site backups and staging release checks require acceptance evidence.</p>
+ </section>
+}
+
 function Readiness({client}:{client:SupabaseClient}) {
   const [checks,setChecks]=useState<Record<string,string>|null>(null)
   const [failed,setFailed]=useState(false)
@@ -328,7 +367,7 @@ export function Admin({client}:{client:SupabaseClient}) {
             <OutcomeChart metrics={current.metrics} />
             <p className="text-sm text-muted">Current balances and queues are point-in-time totals. Active-user activity, commercial revenue and recurring metrics are unavailable.</p>
           </>}
-          {path==='security'&&<Readiness client={client} />}
+          {path==='security'&&<><Readiness client={client} /><ReleaseObservations client={client} /></>}
           {path==='agents'&&<OperationsDraft client={client} modules={access.modules} />}
           {current?.rows&&<section className="studio-panel grid min-w-0 gap-3">
             {!rows.length?<p>No matching records.</p>:<div className="overflow-x-auto">

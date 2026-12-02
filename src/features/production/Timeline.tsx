@@ -286,14 +286,20 @@ export function Timeline({ projectName, ...scope }: Scope & { projectName: strin
       {!!data.versions.length && <section className="studio-panel grid gap-3">
         <h2>Recent versions</h2>
         {enabledProfiles.length>0&&<div className="flex flex-wrap gap-3">
-          <label>Output format<select value={profile} onChange={(event)=>setProfile(event.target.value as RenderProfile)}>
+          <label>Output format<select value={profile} onChange={(event)=>{
+            const value=event.target.value as RenderProfile
+            setProfile(value)
+            if(value==='landscape-1080-5m')setFps(24)
+          }}>
             {enabledProfiles.map((id)=><option key={id} value={id}>{renderProfiles[id].label}</option>)}
           </select></label>
-          <label>Frames per second<select value={fps} onChange={(event)=>setFps(Number(event.target.value) as FrameRate)}>
+          <label>Frames per second<select value={fps} disabled={profile==='landscape-1080-5m'} onChange={(event)=>setFps(Number(event.target.value) as FrameRate)}>
             {frameRates.map((rate)=><option key={rate}>{rate}</option>)}
           </select></label>
         </div>}
-        <p className="text-sm text-muted">Profile renders require a configured worker. Current limits are 90 seconds, 24 clips and 8 MiB per source and output.
+        <p className="text-sm text-muted">{profile==='landscape-1080-5m'
+            ?'Extended profile: up to five minutes, 24 clips, 64 MiB per source, 256 MiB total sources and 32 MiB output. Worker and storage configuration required.'
+            :'Standard profiles: up to 90 seconds, 24 clips and 8 MiB per source and output.'}
           {!enabledProfiles.length&&' No new profiles are enabled on this deployment.'}</p>
         {data.versions.map((version) => <div className="flex flex-wrap gap-2" key={version.id}><button className="studio-secondary w-fit" disabled={busy} onClick={() => {
           if (history.undo.length && !window.confirm('Replace the current timeline draft with this version?')) return

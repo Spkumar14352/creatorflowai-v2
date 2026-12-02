@@ -32,7 +32,15 @@ with markers(phase,area,relation_name,rpc_name) as (values
  ('6C','Support','public.support_messages',null),
  ('6C','Worker observations','public.platform_worker_registry','public.cfa_platform_heartbeat(uuid,text,text,text)'),
  ('7A','Workspace invitations','public.workspace_invitations','public.cfa_invitation_accept(text)'),
- ('7A','Wallet caps','public.workspace_spend_limits','public.cfa_set_spend_limits(uuid,integer,jsonb)')
+ ('7A','Wallet caps','public.workspace_spend_limits','public.cfa_set_spend_limits(uuid,integer,jsonb)'),
+ ('7B','Render plans','public.render_plans','public.cfa_profile_render_claim(text[])'),
+ ('7B','Resumable media','public.media_upload_sessions','public.cfa_large_media_claim()'),
+ ('7C','AI execution','public.ai_text_executions','public.cfa_ai_claim_text(text,text)'),
+ ('7C','Scoped local workers','public.ai_local_workers','public.cfa_ai_worker_list(uuid)'),
+ ('7D','Verified test subscriptions','public.billing_subscriptions','public.cfa_test_subscription_overview(uuid)'),
+ ('7D','Upload acknowledgements','public.publishing_attempts','public.cfa_record_youtube_offset(uuid,uuid,bigint)'),
+ ('7E','Worker scheduler','public.worker_scheduler_slots','public.cfa_scheduler_acquire(text,uuid)'),
+ ('7E','Extended render registration','public.render_execution','public.cfa_extended_render_ingest(uuid,uuid,bigint,text,boolean)')
 ), resolved as (
  select *,to_regclass(relation_name) as relation_oid,to_regprocedure(rpc_name) as routine_oid from markers
 )

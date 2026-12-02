@@ -180,6 +180,13 @@ async function poll(id: string, reconciliation?: string) {
 const [action, id, actual] = process.argv.slice(2)
 try {
   if (action === 'claim') await claim()
+  else if (action === 'poll-pending') {
+    const queue=await server.from('generation_jobs').select('id,provider_models!inner(provider),job_attempts!inner(external_job_id)')
+      .eq('provider_models.provider','replicate').eq('status','processing').not('job_attempts.external_job_id','is',null)
+      .in('job_type',['scene_video','image_generate','audio_narration']).order('created_at').order('id').limit(3)
+    if(queue.error)throw new Error('Provider polling queue unavailable')
+    for(const job of queue.data)await poll(job.id)
+  }
   else if (action === 'poll' && id) await poll(id)
   else if (action === 'reconcile' && id && actual !== undefined) await poll(id, actual)
   else throw new Error('Use claim, poll JOB_UUID, or reconcile JOB_UUID VERIFIED_CREDITS')

@@ -14,8 +14,14 @@
     "lint": "eslint .",
     "test": "vitest run",
     "check": "npm run lint && npm test && npm run build",
-    "db:check": "for suite in security publishing agents analytics billing settings admin media ai commercial; do node supabase/tests/$suite.integration.mjs || exit 1; done",
-    "test:render": "node scripts/render-smoke.mjs"
+    "db:check": "node scripts/db-check.mjs",
+    "test:render": "node scripts/render-smoke.mjs",
+    "workers": "node scripts/workers.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "test:postgres": "node scripts/postgres-readiness.mjs",
+    "benchmark:render": "node scripts/render-benchmark.mjs",
+    "test:browser": "node scripts/browser-smoke.mjs",
+    "test:workers": "node --test scripts/worker-config.smoke.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.0",
@@ -39,9 +45,11 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
+    "axe-core": "4.14.1",
     "eslint": "10.16.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.14.0",
+    "playwright-core": "1.65.1",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",

@@ -36,3 +36,5 @@ Phase 7B adds `202612020002_phase_7_advanced_media_rendering.sql` after the Phas
 Phase 7C adds `202612020003_phase_7_ai_execution_local_workers.sql` after Phase 7B. Run the read-only [AI execution preflight](../supabase/tests/ai_execution_preflight.sql), then follow the [manual migration guide](PHASE_7C.md). New workspaces remain disabled until a reviewed policy is added.
 
 Phase 7D adds `202612020004_phase_7_social_commercial_billing.sql` after Phase 7C. Run the [social and commercial preflight](../supabase/tests/social_commercial_preflight.sql) and follow the [manual apply steps](PHASE_7D.md).
+
+Phase 7E adds `202612020005_phase_7_production_readiness.sql` after Phase 7D. See [Phase 7E manual installation](PHASE_7E.md) and the [read-only checks](../supabase/tests/readiness_preflight.sql).

@@ -13,3 +13,5 @@ The existing generation queue persists the execution mode. New text jobs reuse A
 ## API references
 
 The implementation uses the Responses API structured JSON envelope inherited from the existing adapter, and Ollama's `/api/tags` and `/api/chat` endpoints. Documentation requests were blocked in this environment during Phase 7C and live contract acceptance was not performed. Review the official documentation and confirm the specific model supports the expected features during staging. [OpenAI Responses](https://platform.openai.com/docs/api-reference/responses/create) · [Ollama chat](https://docs.ollama.com/api/chat) · [Ollama inventory](https://docs.ollama.com/api/tags)
+
+Phase 7E supervises existing operator worker commands using DB-backed lane leases. Provider acceptance and external usage require separate authorization. [Worker deployment](WORKER_DEPLOYMENT.md)

@@ -1,5 +1,6 @@
+import {openAsBlob} from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
-import { copyFile, mkdtemp, readFile, rm, statfs } from 'node:fs/promises'
+import { copyFile, mkdtemp, rm, statfs } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { uploadLimit } from '../supabase/functions/media-upload/handler.ts'
@@ -11,7 +12,7 @@ import { renderFormat } from '../src/features/production/renderProfiles.ts'
 type Plan = { brand: string; project: string; timeline: string; profile: string; fps: number; master: string; clips: Clip[];
   sources: {id: string; checksum: string; size: number; mime: string}[] }
 type Claim = { exportId: string; lease: string; plan: Plan; planHash: string; canonicalPlan: string }
-const enabledProfiles=(process.env.CFA_RENDER_PROFILES??'').split(',').filter(Boolean)
+const enabledProfiles=(process.env.CFA_RENDER_PROFILES??'').split(',').filter((value)=>value&&(value!=='landscape-1080-5m'||process.env.CFA_ENABLE_EXTENDED_RENDER==='true'))
 for (const profile of enabledProfiles) renderFormat(profile,24)
 import { tracks, type Clip } from '../src/features/production/timeline.ts'
 
@@ -63,6 +64,9 @@ async function render(exportId: string, claim?: Claim) {
     .eq('id', record.timeline_version_id).eq('brand_id', record.brand_id).eq('project_id', record.project_id).single()
   if (missing || !saved.raw_master_version_id) throw new Error('Saved timeline is unavailable')
   if (claim && claim.plan.master !== saved.raw_master_version_id) throw new Error('Raw visual master changed')
+  const extended=claim?.plan.profile==='landscape-1080-5m'
+  const inputLimit=extended?67108864:uploadLimit
+  const outputLimit=extended?33554432:uploadLimit
   const clips = claim?.plan.clips ?? saved.tracks as Clip[]
   validate(clips)
 
@@ -78,18 +82,29 @@ async function render(exportId: string, claim?: Claim) {
   }
 
   const cwd = await mkdtemp(join(tmpdir(), 'cfa-render-'))
+  let leaseLost=false
+  let heartbeatInProgress=false
+  const heartbeat=extended&&claim?setInterval(()=>{
+    if(heartbeatInProgress||leaseLost)return
+    heartbeatInProgress=true
+    void Promise.resolve(client.rpc('cfa_extended_render_heartbeat',{p_export:exportId,p_lease:claim.lease})
+      .abortSignal(AbortSignal.timeout(15000))).then(({error,data})=>{
+        if(error||data!==true)leaseLost=true
+      },()=>{leaseLost=true}).finally(()=>{heartbeatInProgress=false})
+  },45000):null
   try {
     const ids = [...new Set([saved.raw_master_version_id, ...clips.flatMap((clip) => clip.assetVersionId ? [clip.assetVersionId] : [])])]
     const disk=await statfs(cwd)
-    if(disk.bavail*disk.bsize < (ids.length+4)*uploadLimit) throw new Error('Insufficient temporary disk for this render')
+    if(disk.bavail*disk.bsize < (extended?268435456+outputLimit*4:(ids.length+4)*uploadLimit)) throw new Error('Insufficient temporary disk for this render')
     const sources = new Map<string, { file: string; image: boolean }>()
     for (const [index, id] of ids.entries()) {
+      if(leaseLost)throw new Error('Extended render lease unavailable')
       const { data: version, error } = await client.from('asset_versions')
         .select('mime_type,size_bytes,storage_path,checksum,media_assets!inner(archived_at)')
         .eq('id', id).eq('brand_id', record.brand_id).not('verified_at', 'is', null)
         .is('media_assets.archived_at', null).single()
       if (error || !version || !ext.has(version.mime_type) || !version.checksum ||
-          !version.size_bytes || version.size_bytes > uploadLimit) throw new Error('Source media is unavailable or unsupported')
+          !version.size_bytes || version.size_bytes > inputLimit) throw new Error('Source media is unavailable or unsupported')
       const pinned=claim?.plan.sources.find((source)=>source.id===id)
       if(claim&&(!pinned||pinned.checksum!==version.checksum||pinned.size!==version.size_bytes||pinned.mime!==version.mime_type)) {
         throw new Error('Stored source differs from the render plan')
@@ -108,35 +123,44 @@ async function render(exportId: string, claim?: Claim) {
       const font = /^[A-Z]{2,3}$/.test(language) ? process.env['CFA_RENDER_FONT_' + language] : undefined
       await copyFile(font ?? required('CFA_RENDER_FONT'), join(cwd, 'render-font.ttf'))
     }
+    if(leaseLost)throw new Error('Extended render lease unavailable')
     if(claim)await update(claim,'rendering')
     await mixTimeline(cwd, clips, sources, claim?.plan.profile, claim?.plan.fps)
-    const output = await inspectFile(join(cwd,'output.mp4'),uploadLimit)
+    const output = await inspectFile(join(cwd,'output.mp4'),outputLimit)
+    if(leaseLost)throw new Error('Extended render lease unavailable')
     if (output.mime !== 'video/mp4') throw new Error('Rendered artifact failed validation')
     if(claim)await update(claim,'output_verified')
-    // The existing bucket registration limit is 8 MiB. The published file remains bounded.
-    const bytes = await readFile(join(cwd, 'output.mp4'))
-    const digest = output.checksum
-    const media = {
-      p_actor: record.settings.requestedBy, p_brand_id: record.brand_id, p_asset_id: null, p_version_id: exportId,
-      p_name: 'Timeline ' + exportId + '.mp4', p_category: 'video', p_mime_type: 'video/mp4',
-      p_size: bytes.length, p_checksum: digest,
+    const outputFile=join(cwd,'output.mp4')
+    const digest=output.checksum
+    const renderActor=record.settings.requestedBy
+    const renderBrand=record.brand_id
+    function ingest(finalize:boolean) {
+      return extended&&claim
+        ?rpc<{path:string;verified:boolean}>('cfa_extended_render_ingest',{p_export:exportId,p_lease:claim.lease,
+          p_size:output.bytes,p_checksum:digest,p_finalize:finalize})
+        :rpc<{path:string;verified:boolean}>('cfa_ingest_media',{
+          p_actor:renderActor,p_brand_id:renderBrand,p_asset_id:null,p_version_id:exportId,
+          p_name:'Timeline '+exportId+'.mp4',p_category:'video',p_mime_type:'video/mp4',
+          p_size:output.bytes,p_checksum:digest,p_finalize:finalize,
+        })
     }
-    const version = await rpc<{ path: string; verified: boolean }>('cfa_ingest_media', { ...media, p_finalize: false })
+    const version=await ingest(false)
     if (!version.verified) {
-      const { error: uploadError } = await storage.upload(version.path, bytes, { contentType: 'video/mp4', upsert: false })
+      const { error: uploadError } = await storage.upload(version.path,await openAsBlob(outputFile,{type:'video/mp4'}), { contentType: 'video/mp4', upsert: false })
       if (uploadError) {
         const existing=await storage.createSignedUrl(version.path,60)
         if(existing.error||!existing.data)throw new Error('Private storage write failed')
         await cachePrivateMedia(existing.data.signedUrl,storageOrigin,join(cwd,'verified-output.mp4'),{
-          bytes:bytes.length,checksum:digest,mime:'video/mp4',
+          bytes:output.bytes,checksum:digest,mime:'video/mp4',
         })
       }
-      await rpc('cfa_ingest_media', { ...media, p_finalize: true })
+      await ingest(true)
     }
     if(claim)await update(claim,'completed',exportId)
     else await rpc('cfa_finish_timeline_render', { p_export: exportId, p_output: exportId })
     console.log(`Export ${exportId} verified in private storage.`)
   } finally {
+    if(heartbeat)clearInterval(heartbeat)
     await rm(cwd, { recursive: true, force: true })
   }
 }

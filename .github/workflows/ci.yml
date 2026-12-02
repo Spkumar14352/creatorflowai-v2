@@ -25,3 +25,19 @@ jobs:
           export CFA_RENDER_FONT_TE="$(find /usr/share/fonts -iname 'NotoSansTelugu-Regular.ttf' -print -quit)"
           npm run test:render
           node scripts/tus-smoke.mjs
+  readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:workers
+      - run: npm run test:postgres
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run test:browser
