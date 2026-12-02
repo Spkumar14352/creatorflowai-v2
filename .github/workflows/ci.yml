@@ -1,4 +1,4 @@
-name: Phase 0 checks
+name: Build and security checks
 on: [push, pull_request]
 permissions:
   contents: read
@@ -7,9 +7,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: npm run db:check
+      - run: npm audit --audit-level=high
+      - run: node scripts/security-artifacts.mjs

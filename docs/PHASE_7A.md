@@ -1,0 +1,26 @@
+# Phase 7A security hardening
+
+Phase 7A adds TOTP account controls, verified-email workspace invitations, wallet spending caps, scoped personal data export and deletion review, and a database-backed administrator readiness panel. The migration makes application roles unable to update, delete or truncate the financial ledger or platform audit history. Bounded request parsing and private media path validation apply at the Edge. The existing FFmpeg worker limits input demuxers and excludes network protocols.
+
+## Install on authorized staging
+
+1. Confirm the V2 staging project and record which migrations were actually applied. Run [production_preflight.sql](../supabase/tests/production_preflight.sql) and [security_preflight.sql](../supabase/tests/security_preflight.sql) in its SQL Editor. These queries inspect configuration and catalog metadata only.
+2. Resolve missing or incorrect prerequisites by mapping them to the chronological migrations in [database setup](DATABASE.md). For a fresh installation, use all chronological incrementals. For the original combined installation, apply only increments missing after the six baseline migrations. For a Phase 6C installation, confirm `202612010010_phase_6_admin_operations.sql` before the next step. Do not replay the combined file or repair CLI history on the basis of a marker alone.
+3. After review and approval, run [202612020001_phase_7_security_hardening.sql](../supabase/migrations/202612020001_phase_7_security_hardening.sql) once, in full, as a transaction. Run both preflights again. Keep the SQL Editor execution record. If the transaction fails, record the failure and diagnose it before attempting to reapply. For post-install recovery, clear the affected caps through the owner or billing UI using the current revision, revoke affected invitations, and ship a reviewed forward fix. Preserve ledger entries, job reservations and audit history.
+4. Follow [staging acceptance](STAGING_ACCEPTANCE.md) before any commercial rollout.
+
+## MFA and team access
+
+In Settings → Security, enroll a TOTP authenticator, then enter its current six-digit code. Use the existing verified factor to step up to AAL2 in that session. Verified factor removal requires a fresh challenge in the UI and is subject to Supabase Auth enforcement. Existing admin reads require AAL2 and sensitive actions retain the Phase 6C recent-factor check. Supabase dashboard settings, Auth recovery and real factor transitions require staging verification.
+
+In Settings → Team, workspace owners can create or rotate a manually shareable invitation and assign an allowed workspace role plus optional access to an active brand. Share the link privately with the intended recipient. It expires in 48 hours and can be used once by the authenticated account with the invited, verified email address. A new recipient must reopen the original invite after email confirmation. Rotating the link invalidates the old one and revocation removes pending access. Create and rotate share a rolling limit of 10 per workspace per hour. Roles never include workspace owner or any platform role. Membership is assigned transactionally.
+
+## Spending limits and privacy
+
+Workspace owners and billing members can set per-generation, lifetime project, daily workspace and monthly workspace credit caps in Settings → Workspace. Blank clears a cap and zero stops positive platform-managed reservations in that scope. All open reservations count. Closed reservations count at their actual credit cost, with daily and monthly costs assigned to their UTC settlement window. Releases return available budget. Ambiguous results remain reserved for reconciliation. Cap checks share the existing wallet lock with reservation and settlement. Older workspaces retain uncapped behavior unless configured. Workflow-level hard caps are unavailable because paid workflow attribution does not exist. BYOK and external provider invoices are outside these controls.
+
+Settings → Privacy & storage exports scoped profile/preferences, memberships, up to 250 authorized user-created projects and up to 100 eligible support request summaries. The authorized Export Center remains separately accessible. Deletion review checks generation and open reservations and identifies sole-owner workspace dependencies for account requests. Operators must separately review active renders, publishing, workflows, reconciliation and legally required retention. Authorization to submit a request records it for review. Deletion execution remains manual and requires a separate decision.
+
+## Verification
+
+Run `npm ci`, `npm run check`, `npm run db:check`, `npm audit --audit-level=high` and `node scripts/security-artifacts.mjs`. CI uses the lockfile and runs with read-only repository access and synthetic identities. Both disposable PGlite installation paths are compared by supported markers and exercised with role-aware queries. Additional suites cover publishing, agents, analytics, billing, settings and administration. Hosted Auth, provider systems, Supabase Storage and independent PostgreSQL transaction races require separate staging evidence. See [findings](SECURITY_FINDINGS.md) and [security architecture](SECURITY_ARCHITECTURE.md).

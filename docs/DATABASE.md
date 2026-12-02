@@ -13,16 +13,11 @@ Create a fresh Supabase project. Never run these scripts against the existing Cr
 ### Alternative CLI workflow
 In a properly initialized and linked NEW staging project, use `supabase db push` after reviewing migration history. Do not use both CLI and manual application for the same migrations. Use local disposable database for reset/tests, never legacy or production.
 
-## Security model
-- All new public tables enable RLS and explicitly revoke client grants. Selected non-sensitive data is readable by authorized brand members, while profile/preferences read is self-only. Conversation data is owner-only. Membership, financial, credential references, audit, admin and provider pricing data are server-only.
-- All writes are server-only by design, including project creation and preferences. The future trusted server must authenticate every request, enforce workspace/brand and operation role authorization, and validate all inputs. A publishable key cannot create projects directly. `service_role` bypasses RLS; do not expose it to browsers. Provision workspace membership and brand membership in a single backend transaction; membership is not auto-granted by sign-up. No admin bootstrap is included. Use a separately reviewed secure operator procedure for initial admin.
-- Private `cfa-private-media` bucket: backend validates uploads, paths, types, sizes, ownership and signs short-lived downloads. No client bucket policies are installed. Store external credentials in an approved server-side secret store, not in client-readable records.
-- Brand-composite foreign keys help prevent cross-brand associations. The service must still validate project-specific associations, draft types, workflow dependency cycles, version lineage, immutable reviewed/exported revisions, and authorization per action.
-- Ledger and audit tables restrict update/delete for the standard backend role; this is not tamper-proof against database owners. Build atomic credit accounting with row locks, verified pricing and idempotency. No balance or transaction-processing RPC is supplied.
-- Publishing references exact review and export IDs, but the service must verify the decision is approved, not revoked, checksum matches, destination metadata is reviewed, export exists and social account is authorized. Only confirmed platform responses can mark published.
-- Build secure RLS integration tests using distinct users/brands and revocation, all client mutations denied, private storage access, admin role tests, concurrent credit spend and duplicate webhook/job tests. No SQL was executed against a real PostgreSQL/Supabase database in this handoff.
-- JSON fields are flexible starting contracts. Do not put credentials or sensitive raw diagnostic data in client-readable JSON; add payload validation, indexes, constraints and retention policies as implementation evolves.
-- No application backend, payments, provider calls, Auth onboarding, rendering, storage uploads, scheduler or audit event writer is implemented by SQL alone.
+## Current security model
+
+Authenticated application calls use scoped reads and RPCs for project creation, memberships, preferences, approvals and wallet operations. RLS and role checks enforce current identity and tenant ownership. Service-only Edge and worker paths have separate grants. The private media bucket is accessed through validated ingest and short-lived signed URLs. Provider vault and platform controls are audited separately. See [security architecture](SECURITY_ARCHITECTURE.md).
+
+Use the [consolidated production preflight](../supabase/tests/production_preflight.sql) and [security inventory](../supabase/tests/security_preflight.sql) to inspect the installed schema before any approved SQL changes. The six baseline migrations are the start of the history. The combined file represents that historical baseline and must only be used once on an empty database that follows the combined installation path. Apply missing later incrementals in order, after verification. See [Phase 7A migration and recovery](PHASE_7A.md).
 
 Phase 5B adds `202612010005_phase_5_social_publishing.sql` after Phase 5A. Run the [read-only preflight](../supabase/tests/publishing_preflight.sql) before making staging changes. Follow the [manual migration and verification steps](PHASE_5B.md).
 

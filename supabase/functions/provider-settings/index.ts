@@ -1,6 +1,7 @@
+import {readJson} from '../_shared/request-body.ts'
 import {createClient} from 'npm:@supabase/supabase-js@2.119.2'
 import {vault} from '../_shared/google-publishing.ts'
-import {object,readBody,uuidPattern} from '../_shared/razorpay.ts'
+import {object,uuidPattern} from '../_shared/razorpay.ts'
 import {binding,supported,validAvatar,verifyProvider} from '../_shared/provider-settings.ts'
 
 const url=Deno.env.get('SUPABASE_URL')??''
@@ -35,7 +36,7 @@ Deno.serve(async(request)=>{
   try {
     const {data,error}=await caller.auth.getUser(token)
     if(error||!data.user)return reply({error:'Sign in required'},401)
-    const value=object(JSON.parse(new TextDecoder().decode(await readBody(request,180000))))
+    const value=object(await readJson(request,180000).catch(()=>null))
     if(!value)return reply({error:'Invalid input'},400)
     const actor=data.user.id
     if(value.action==='avatar') {

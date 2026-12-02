@@ -1,3 +1,4 @@
+import {readJson} from '../_shared/request-body.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
 import { authorizationUrl, callbackMatches, challenge, createGoogle, credentialContext, nonce,
   ProviderError, stateCookie, stateHash, statePattern, vault, youtubeAnalyticsScope, type Credentials } from '../_shared/google-publishing.ts'
@@ -135,8 +136,10 @@ Deno.serve(async(request)=>{
   try {
     const {data,error}=await caller.auth.getUser(token)
     if(error||!data.user)return reply({error:'Sign in required'},401)
-    const {brandId,accountId,action}=await request.json()
-    if(typeof brandId!=='string'||!uuid.test(brandId)||(!['connect','test','disconnect','analytics'].includes(action))||
+    const input=await readJson(request,4096).catch(()=>null)
+    if(!input||typeof input!=='object'||Array.isArray(input))return reply({error:'Invalid request'},400)
+    const {brandId,accountId,action}=input as Record<string,unknown>
+    if(typeof brandId!=='string'||!uuid.test(brandId)||(typeof action!=='string'||!['connect','test','disconnect','analytics'].includes(action))||
       (accountId!==null&&(typeof accountId!=='string'||!uuid.test(accountId)))||(action!=='connect'&&!accountId))
       return reply({error:'Invalid request'},400)
     const actor=data.user.id
@@ -156,6 +159,7 @@ Deno.serve(async(request)=>{
         return reply({error:'YouTube OAuth is not configured'},503)
       return reply({url:await start(brandId,actor,accountId)})
     }
+    if(typeof accountId!=='string')return reply({error:'Channel required'},400)
     if(action==='disconnect') {
       if(!await rpc<boolean>('cfa_social_connection_update',{p_brand:brandId,p_actor:actor,p_account:accountId,p_action:'disconnect'}))
         return reply({error:'Channel unavailable'},404)

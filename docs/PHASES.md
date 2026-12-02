@@ -32,3 +32,5 @@ Phase 6A adds a test-only INR credit-pack checkout and billing workspace using t
 Phase 6B adds Settings, read-only provider authentication, versioned encrypted credentials and in-app notifications. Generation continues through existing verified offers. [Phase 6B setup](PHASE_6B.md)
 
 Phase 6C adds platform administration, scoped financial operations, workers, support and incidents. Live feature restrictions and staging gates remain in effect. [Phase 6C setup](PHASE_6C.md)
+
+Phase 7A adds authentication, invitation, wallet budget, database preflight and CI security controls. Local verification and hosted acceptance are recorded separately. [Phase 7A guide](PHASE_7A.md)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { appearances, readAppearance, type Appearance } from '../../app/appearance'
+import { AcceptInvitation } from '../security/WorkspaceSecurity'
 import { Admin } from '../admin/Admin'
 import { CustomerSupport } from '../admin/Support'
 import { Settings } from '../settings/Settings'
@@ -378,10 +379,12 @@ function StudioRoutes({ client, ...theme }: ThemeProps & { client: SupabaseClien
   if (session === undefined) return <Shell {...theme}><Loading label="Checking session…" /></Shell>
   if (!session) return <Shell {...theme}><Routes>
     <Route path="/sign-in" element={<Account client={client} />} />
+    <Route path="/invite" element={<><p className="px-5 pb-4">Sign in with the invited email. After confirming a new email, reopen the original invitation link.</p><Account client={client} /></>} />
     <Route path="*" element={<Navigate to="/sign-in" replace />} />
   </Routes></Shell>
   return <Routes>
     <Route path="/reset-password" element={<Shell {...theme}><ResetPassword client={client} onDone={() => navigate('/dashboard', { replace: true })} /></Shell>} />
+    <Route path="/invite" element={<Shell {...theme}><AcceptInvitation client={client} /></Shell>} />
     <Route path="/admin/*" element={<Shell {...theme}><Admin key={session.user.id} client={client} /></Shell>} />
     <Route path="*" element={<SignedIn key={session.user.id} client={client} {...theme} />} />
   </Routes>
