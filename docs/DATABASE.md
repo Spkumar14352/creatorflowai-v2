@@ -33,3 +33,5 @@ Phase 5D reuses `analytics_measurements` and adds synchronization jobs and scope
 Phase 6A adds billing catalog, orders, test-workspace entitlement and payment reconciliation through `202612010008_phase_6_billing.sql`. Run the [read-only billing preflight](../supabase/tests/billing_preflight.sql) and follow the [manual staging instructions](PHASE_6A.md).
 
 Phase 6B adds settings, private credential revisions and scoped notifications through `202612010009_phase_6_settings_integrations.sql`. Use the [read-only preflight](../supabase/tests/settings_preflight.sql) and [manual installation guide](PHASE_6B.md).
+
+Phase 6C extends platform administration through `202612010010_phase_6_admin_operations.sql`. Run the [read-only preflight](../supabase/tests/admin_preflight.sql) and follow the [manual migration and bootstrap guide](PHASE_6C.md).

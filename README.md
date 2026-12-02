@@ -74,3 +74,7 @@ The Billing workspace supports an operator-configured Razorpay INR test credit-p
 ### Phase 6B Settings
 
 Settings adds persisted account and workspace preferences, scoped team controls, read-only BYOK verification, integration status and in-app notifications. BYOK and local generation remain disabled. [Phase 6B setup and readiness](docs/PHASE_6B.md)
+
+### Phase 6C Platform Administration
+
+The protected `/admin` workspace adds platform roles, authorized operations, dual-approved ledger adjustments, worker observations, support and incidents. Hosted role, MFA and worker acceptance remain pending. [Phase 6C guide](docs/PHASE_6C.md)

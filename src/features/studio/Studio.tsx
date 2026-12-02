@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { appearances, readAppearance, type Appearance } from '../../app/appearance'
+import { Admin } from '../admin/Admin'
+import { CustomerSupport } from '../admin/Support'
 import { Settings } from '../settings/Settings'
 import { NotificationBell, NotificationCenter } from '../settings/Notifications'
 import { settingsSnapshot, settingsDefaults } from '../settings/data'
@@ -321,6 +323,7 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
     </>}
     {!brand&&tenant.status==='ready'&&tenant.data.workspaces.length>0&&<NavLink className="studio-nav" to="/billing">Billing</NavLink>}
     <NavLink className="studio-nav" to="/settings">Settings</NavLink>
+    {workspace&&<NavLink className="studio-nav" to="/support">Support</NavLink>}
     {appearanceError&&<p className="text-sm" role="status">{appearanceError}</p>}
     <button className="studio-link md:mt-auto" onClick={() => void signOut()}>Sign out</button>
     {error && <p role="alert">{error}</p>}
@@ -331,6 +334,7 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
       : tenant.status === 'error' ? <Failure message={tenant.message} retry={refresh} />
       : location.pathname==='/settings' ? <Settings key={workspace??'personal'} client={client} workspace={workspace} brandId={brand?.id}
         appearance={theme.appearance} apply={theme.onAppearanceChange} onSaved={()=>setPreferenceRevision((n)=>n+1)} />
+      : location.pathname==='/support' && workspace ? <CustomerSupport key={workspace} client={client} workspace={workspace} />
       : location.pathname==='/notifications' && workspace ? <NotificationCenter key={workspace} client={client} workspace={workspace} selectBrand={setSelectedBrand} />
       : brand ? <BrandStudio key={brand.id} client={client} brand={brand} onBrandChange={(id) => {
         setSelectedBrand(id)
@@ -378,6 +382,7 @@ function StudioRoutes({ client, ...theme }: ThemeProps & { client: SupabaseClien
   </Routes></Shell>
   return <Routes>
     <Route path="/reset-password" element={<Shell {...theme}><ResetPassword client={client} onDone={() => navigate('/dashboard', { replace: true })} /></Shell>} />
+    <Route path="/admin/*" element={<Shell {...theme}><Admin key={session.user.id} client={client} /></Shell>} />
     <Route path="*" element={<SignedIn key={session.user.id} client={client} {...theme} />} />
   </Routes>
 }

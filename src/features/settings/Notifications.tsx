@@ -5,7 +5,7 @@ import {noticeCategories} from './data'
 
 type Item={id:number;brand_id:string|null;title:string;target:string;category:string;created_at:string;is_read:boolean}
 type Page={unread:number;items:Item[]}
-const routes=new Set(['/queue','/exports','/approvals','/publishing','/agents','/billing','/settings'])
+const routes=new Set(['/queue','/exports','/approvals','/publishing','/agents','/billing','/settings','/support'])
 export async function notifications(client:SupabaseClient,workspace:string,category='',before:number|null=null,signal?:AbortSignal) {
   let request=client.rpc('cfa_notification_list',{p_workspace:workspace,p_category:category||null,p_before:before})
   if(signal)request=request.abortSignal(signal)
