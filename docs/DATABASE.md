@@ -27,3 +27,5 @@ In a properly initialized and linked NEW staging project, use `supabase db push`
 Phase 5B adds `202612010005_phase_5_social_publishing.sql` after Phase 5A. Run the [read-only preflight](../supabase/tests/publishing_preflight.sql) before making staging changes. Follow the [manual migration and verification steps](PHASE_5B.md).
 
 Phase 5C extends the existing agent and workflow tables through `202612010006_phase_5_agent_orchestration.sql`. Run the [read-only agent preflight](../supabase/tests/agents_preflight.sql) before applying. See [manual migration and privilege checks](PHASE_5C.md).
+
+Phase 5D reuses `analytics_measurements` and adds synchronization jobs and scoped evidence through `202612010007_phase_5_analytics_intelligence.sql`. Run the [read-only analytics preflight](../supabase/tests/analytics_preflight.sql) and follow [manual staging migration and privilege checks](PHASE_5D.md).

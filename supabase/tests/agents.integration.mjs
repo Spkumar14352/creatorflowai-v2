@@ -46,7 +46,7 @@ try {
     'select cfa_configure_agent($1,$2,$3,$4,5,$5) as value',[brand,agent,enable,tries,revision])
 
   await role('authenticated')
-  assert.equal(Object.keys(await templates()).length,8)
+  assert.equal(Object.keys(await templates()).length,9)
   assert.equal(await config(true,1,1),2)
   await assert.rejects(config(true,3,1),{code:'40001'})
   await assert.rejects(config(true,2,1,'maintenance'),{code:'22023'})

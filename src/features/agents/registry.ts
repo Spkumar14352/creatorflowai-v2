@@ -53,7 +53,7 @@ const groups: readonly Entries[] = [
   ],[
     ['scheduling','Scheduling','Route scheduling to the existing Planner and Publishing Studio.','human assisted','human review'],
     ['publishing','Social Publishing','Revalidate exact-approved YouTube export references and prepare a manual publishing handoff.','implemented'],
-    ['analytics','Analytics','Collect confirmed platform metrics when Phase 5D is available.'],
+    ['analytics','Analytics','Validate a retained analytics snapshot and create observational recommendations.','implemented'],
   ],[
     ['support','Customer Support','Prepare tenant-scoped support recommendations after workflow verification.'],
     ['monitoring','System Monitoring','Summarize the status of dependencies in the current workflow.','implemented'],
@@ -74,6 +74,7 @@ export const agents: AgentDefinition[] = groups.flatMap((entries,index)=>entries
 })))
 export const agentById = new Map(agents.map((agent)=>[agent.id,agent]))
 export const templateNames: Record<string,string> = {
+  'analytics-review':'Analytics performance review',
   readiness:'Production readiness review','export-readiness':'Export approval readiness',short:'Short video production',documentary:'Long-form documentary',
   thumbnail:'Thumbnail production',carousel:'Social carousel',promotion:'Product promotion',telugu:'Telugu AI educational content',
 }

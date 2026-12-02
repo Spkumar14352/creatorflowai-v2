@@ -1,3 +1,4 @@
+import { analyticsArtifact,type AnalyticsEvidence } from '../analytics/agent.ts'
 import { agentById } from '../../src/features/agents/registry.ts'
 
 type Reference = { id:string; hash:string }
@@ -5,7 +6,8 @@ type Revision = { id:string; version_no:number }
 type Plan = { objective:string; projectName:string; projectId:string; budget:number; research:Revision[]; seo:Revision[] }
 export type AgentWork = {
   id:string; workflowId:string; lease:string; planHash:string; dependencies:Reference[]; plan:Plan
-  spec:{ role:string; definitionVersion:number; promptVersion:number; maxCredits:number; timeout:number }
+  analytics?:AnalyticsEvidence
+  spec:{ title?:string;role:string; definitionVersion:number; promptVersion:number; maxCredits:number; timeout:number }
 }
 type Artifact = { summary:string; checklist:string[] }
 type Tool = (work:AgentWork)=>Artifact
@@ -16,6 +18,7 @@ const revisions=(input:unknown):input is Revision[]=>Array.isArray(input) && inp
   input.every((row)=>row && uuid.test(row.id) && Number.isInteger(row.version_no) && row.version_no>=1)
 
 const tools: Record<string,Tool> = {
+  analytics: ({analytics,spec})=>analyticsArtifact(analytics,spec.title),
   orchestrator: ({plan})=>({summary:plan.projectName+' · '+plan.objective,
     checklist:['Confirm that the workspace and project are correct.','Review the exact plan before handing off to any paid or external workflow.']}),
   'project-manager': ({plan})=>({summary:'Project record for '+plan.projectName,

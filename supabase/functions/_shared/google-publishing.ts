@@ -2,6 +2,7 @@ export const googleScopes = [
   'https://www.googleapis.com/auth/youtube.upload',
   'https://www.googleapis.com/auth/youtube.readonly',
 ]
+export const youtubeAnalyticsScope = 'https://www.googleapis.com/auth/yt-analytics.readonly'
 const youtubeHost = 'https://www.googleapis.com'
 const tokenEndpoint = 'https://oauth2.googleapis.com/token'
 const channelId = /^UC[A-Za-z0-9_-]{22}$/
@@ -59,11 +60,12 @@ export function credentialContext(brand:string,external:string) {
   return 'youtube:'+brand+':'+external
 }
 
-export function authorizationUrl(app:GoogleApp,state:string,codeChallenge:string) {
+export function authorizationUrl(app:GoogleApp,state:string,codeChallenge:string,analytics=false) {
   if(!statePattern.test(state)||!statePattern.test(codeChallenge))throw new Error('Invalid OAuth request')
   const url=new URL('https://accounts.google.com/o/oauth2/v2/auth')
   url.search=new URLSearchParams({client_id:app.clientId,redirect_uri:app.callback,response_type:'code',
-    scope:googleScopes.join(' '),state,code_challenge:codeChallenge,code_challenge_method:'S256',
+    scope:(analytics?[...googleScopes,youtubeAnalyticsScope]:googleScopes).join(' '),
+    ...(analytics?{include_granted_scopes:'true'}:{}),state,code_challenge:codeChallenge,code_challenge_method:'S256',
     access_type:'offline',prompt:'consent select_account'}).toString()
   return url.href
 }

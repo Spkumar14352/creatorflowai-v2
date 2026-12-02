@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
 import { authorizationUrl, callbackMatches, challenge, createGoogle, credentialContext, nonce,
-  ProviderError, stateCookie, stateHash, statePattern, vault, type Credentials } from '../_shared/google-publishing.ts'
+  ProviderError, stateCookie, stateHash, statePattern, vault, youtubeAnalyticsScope, type Credentials } from '../_shared/google-publishing.ts'
 
 function required(name:string) {
   const value=Deno.env.get(name)
@@ -33,21 +33,21 @@ const secureHeaders={ 'Cache-Control':'no-store','Referrer-Policy':'no-referrer'
 function redirect(destination:string,extra:Record<string,string>={}) {
   return new Response(null,{status:303,headers:{...secureHeaders,...extra,Location:destination}})
 }
-function back(result:string,extra:Record<string,string>={}) {
-  const target=new URL('/publishing',studio.origin)
+function back(result:string,extra:Record<string,string>={},analytics=false) {
+  const target=new URL(analytics?'/analytics':'/publishing',studio.origin)
   target.searchParams.set('oauth',result)
   return redirect(target.href,extra)
 }
-type Launch={state:string;challenge:string;expires:number}
+type Launch={state:string;challenge:string;expires:number;analytics?:boolean}
 type SavedState={brandId:string;actorId:string;accountId:string|null;verifier:string}
 
-async function start(brand:string,actor:string,account:string|null) {
+async function start(brand:string,actor:string,account:string|null,analytics=false) {
   const state=nonce()
   const verifier=nonce()
   const hash=await stateHash(state)
   await rpc('cfa_oauth_begin',{p_brand:brand,p_actor:actor,p_account:account,p_hash:hash,
-    p_verifier:await secure.seal(verifier,'state:'+hash)})
-  const ticket=await secure.seal({state,challenge:await challenge(verifier),expires:Date.now()+5*60*1000},'launch')
+    p_verifier:await secure.seal({verifier,analytics},'state:'+hash)})
+  const ticket=await secure.seal({state,challenge:await challenge(verifier),expires:Date.now()+5*60*1000,analytics},'launch')
   const target=new URL(app.callback.replace(/callback$/,'launch'))
   target.searchParams.set('ticket',ticket)
   return target.href
@@ -58,7 +58,7 @@ async function launch(request:URL) {
     const ticket=await secure.open<Launch>(request.searchParams.get('ticket')??'','launch')
     if(!statePattern.test(ticket.state)||!statePattern.test(ticket.challenge)||ticket.expires<Date.now())return back('expired')
     const cookie=stateCookie(ticket.state)+'='+ticket.state+'; Max-Age=600; Path=/; Secure; HttpOnly; SameSite=Lax'
-    return redirect(authorizationUrl(app,ticket.state,ticket.challenge),{'Set-Cookie':cookie})
+    return redirect(authorizationUrl(app,ticket.state,ticket.challenge,ticket.analytics),{'Set-Cookie':cookie})
   } catch { return back('error') }
 }
 
@@ -66,23 +66,32 @@ async function complete(request:URL, cookies:string|null) {
   const state=request.searchParams.get('state')??''
   if(!callbackMatches(state,cookies))return back('invalid_state')
   const cleanup={'Set-Cookie':stateCookie(state)+'=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax'}
+  let analytics=false
   try {
     const hash=await stateHash(state)
     const row=await rpc<SavedState|null>('cfa_oauth_consume',{p_hash:hash})
     if(!row)return back('expired',cleanup)
+    const proof=await secure.open<string|{verifier:string;analytics:boolean}>(row.verifier,'state:'+hash)
+    analytics=typeof proof==='object'&&proof.analytics===true
+    if(analytics) {
+      const readiness=await server.from('analytics_provider_config').select('readiness').eq('platform','youtube').maybeSingle()
+      if(!row.accountId||!readiness.data||Deno.env.get('CFA_ENABLE_YOUTUBE_ANALYTICS')!=='true')
+        return back('configuration_required',cleanup,true)
+    }
     const code=request.searchParams.get('code')
-    if(!code||code.length>3000||request.searchParams.has('error'))return back('denied',cleanup)
+    if(!code||code.length>3000||request.searchParams.has('error'))return back('denied',cleanup,analytics)
     const existing=row.accountId?await server.from('social_accounts').select('external_account_id')
       .eq('brand_id',row.brandId).eq('id',row.accountId).maybeSingle():null
-    if(row.accountId&&!existing?.data)return back('error',cleanup)
-    const tokens=await google.redeem(code,await secure.open<string>(row.verifier,'state:'+hash))
+    if(row.accountId&&!existing?.data)return back('error',cleanup,analytics)
+    const tokens=await google.redeem(code,typeof proof==='string'?proof:proof.verifier)
+    if(analytics&&!tokens.scopes.includes(youtubeAnalyticsScope))return back('permission_required',cleanup,true)
     const profile=await google.channel(tokens.access,existing?.data?.external_account_id)
     await rpc('cfa_connect_youtube',{p_brand:row.brandId,p_actor:row.actorId,p_account:row.accountId,p_external:profile.id,
       p_name:profile.name,p_profile:profile.profile,p_scopes:tokens.scopes,p_expires:tokens.expiry,
       p_secret:await secure.seal(tokens,credentialContext(row.brandId,profile.id))})
-    return back('connected',cleanup)
+    return back('connected',cleanup,analytics)
   } catch(error) {
-    return back(error instanceof ProviderError?error.code:'error',cleanup)
+    return back(error instanceof ProviderError?error.code:'error',cleanup,analytics)
   }
 }
 
@@ -127,11 +136,20 @@ Deno.serve(async(request)=>{
     const {data,error}=await caller.auth.getUser(token)
     if(error||!data.user)return reply({error:'Sign in required'},401)
     const {brandId,accountId,action}=await request.json()
-    if(typeof brandId!=='string'||!uuid.test(brandId)||(!['connect','test','disconnect'].includes(action))||
+    if(typeof brandId!=='string'||!uuid.test(brandId)||(!['connect','test','disconnect','analytics'].includes(action))||
       (accountId!==null&&(typeof accountId!=='string'||!uuid.test(accountId)))||(action!=='connect'&&!accountId))
       return reply({error:'Invalid request'},400)
     const actor=data.user.id
     if(!await rpc<boolean>('cfa_publishing_role',{p_brand:brandId,p_actor:actor}))return reply({error:'Publishing access required'},403)
+    if(action==='analytics') {
+      const readiness=await server.from('analytics_provider_config').select('readiness').eq('platform','youtube').maybeSingle()
+      if(!readiness.data||Deno.env.get('CFA_ENABLE_YOUTUBE_ANALYTICS')!=='true')
+        return reply({error:'Analytics consent is disabled in this environment'},503)
+      const account=await server.from('social_accounts').select('id').eq('brand_id',brandId).eq('id',accountId)
+        .eq('platform','youtube').maybeSingle()
+      if(!account.data)return reply({error:'Channel unavailable'},404)
+      return reply({url:await start(brandId,actor,accountId,true)})
+    }
     if(action==='connect') {
       const readiness=await server.from('publishing_provider_config').select('readiness').eq('platform','youtube').maybeSingle()
       if(!['development_testing','staging_verified','available'].includes(readiness.data?.readiness??''))
