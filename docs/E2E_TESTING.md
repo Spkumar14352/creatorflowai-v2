@@ -1,0 +1,7 @@
+# End-to-end testing
+
+Run the built-frontend Chromium fixture with `npx playwright-core install chromium` and `npm run test:browser`. For an approved local Chromium binary set `CFA_CHROMIUM` to its path. `CFA_BROWSER_EVIDENCE` optionally saves screenshots. The suite intercepts API calls and blocks other browser destinations. It exercises account signup, failed sign-in and retry, onboarding, project creation with Telugu, empty-state handling, timeline and billing navigation, and admin denial on desktop and mobile. Axe checks targeted sign-in and project pages under selected WCAG A/AA rules. A full accessibility audit, narration quality and hosted app behavior remain pending.
+
+Run `npm run test:postgres` with Docker. The command uses a pinned PostgreSQL 17 image, a disposable isolated database and independent psql connections. It checks workspace and workflow credit reservation, Assistant claims, media allocation, scheduler leases, single-use invitations, webhook deduplication and subscription fulfillment. It also exercises a synthetic restore. Concurrent credit adjustment and hosted race behavior remain open.
+
+The local browser fixtures, rendered media and SQL verification exercise separate layers. They do not constitute a complete hosted topic-to-export run. In a dedicated V2 staging environment, use the [staging checklist](STAGING_ACCEPTANCE.md) and record every stage and explicit provider authorization.

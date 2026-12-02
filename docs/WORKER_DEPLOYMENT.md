@@ -1,0 +1,18 @@
+# Trusted worker deployment
+
+The Node supervisor invokes existing one-shot worker commands. Opt in with a comma-separated `CFA_WORKER_LANES`. Supported lanes are scene, assistant, byok, agents, media, render, publishing, analytics, billing and operations. The default includes zero lanes. A bounded concurrency of one is the default. Set `CFA_WORKER_CONCURRENCY` from one to four only after measuring host headroom. Override a lane interval with `CFA_WORKER_INTERVAL_<LANE>_MS`, from 5000 to 3600000 ms.
+
+```sh
+npm run workers -- config
+npm run doctor
+npm run workers -- start
+npm run workers -- status
+```
+
+Only trusted operator hosts receive `SUPABASE_SERVICE_ROLE_KEY`. Use `config` to report missing names without exposing values. Enable paid, test billing and private publishing lanes explicitly and require each original application authorization. Local customer-owned Ollama workers use the [existing scoped runner](LOCAL_AI_WORKER_SETUP.md) separately.
+
+Each lane uses an atomic database lease. Provider workers still apply their own exact permissions, job claims, idempotency and reconciliation. Scene polling only selects jobs with a persisted provider reference. The lease is retained after a subprocess timeout. Logs record operation result, duration and a safe correlation UUID, with child output suppressed. Exit success describes the worker invocation, including an empty queue. It does not certify hosted acceptance.
+
+On Linux, review [the example systemd service](../deploy/creatorflow-workers.service). Install under a dedicated account with a read-only application directory and protected environment file. Set memory and CPU limits after sizing, monitor local disk, and keep FFmpeg in the service cgroup. Apply separately approved staging changes before enabling the service. For maintenance use systemctl stop and confirm the service drained. Stop dispatch before investigating uncertain provider or billing operations. Review the original job reference and use the applicable existing reconciliation command.
+
+For the extended render profile, verify one-input and total temporary disk, host process bounds, worker lease renewal and direct private Storage limits. An operator must explicitly configure both the DB profile and `CFA_ENABLE_EXTENDED_RENDER=true` and add `landscape-1080-5m` to `CFA_RENDER_PROFILES`.

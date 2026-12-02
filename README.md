@@ -94,3 +94,7 @@ Adds opt-in OpenAI text BYOK, scoped Ollama workers, attributed Assistant workfl
 ### Phase 7D publishing and billing
 
 Adds recoverable chunked YouTube uploads and a gated Razorpay test subscription and renewal flow. Hosted acceptance, Meta publishing and analytics, and live commercial billing remain pending. [Phase 7D status](docs/PHASE_7D.md)
+
+### Phase 7E production readiness
+
+Adds worker supervision, concurrency and restore drills, responsive browser fixtures, route splitting and an opt-in five-minute render profile. Hosted release gates remain open. [Phase 7E status](docs/PHASE_7E.md)

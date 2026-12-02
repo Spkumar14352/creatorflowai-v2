@@ -31,11 +31,12 @@ export async function validateImage(file: string, cwd: string) {
 }
 
 export async function mixTimeline(cwd: string, clips: Clip[], sources: Map<string, Source>,
-  profile = 'landscape-720', frameRate = 24) {
+  profile = 'landscape-720', frameRate = 24, mode: 'production' | 'local-benchmark' = 'production') {
   const {width,height,fps}=renderFormat(profile,frameRate)
   const geometry=`scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${fps}`
   const duration = await mediaDuration('master.mp4', cwd)
-  if (duration > maxMasterSeconds || clips.length > 24) throw new Error('Timeline exceeds renderer limits')
+  const extended=mode==='local-benchmark'||profile==='landscape-1080-5m'
+  if (duration > (extended?300:maxMasterSeconds) || clips.length > 24) throw new Error('Timeline exceeds renderer limits')
   const args = ['-hide_banner','-loglevel','error','-nostdin','-y','-filter_complex_threads','1']
   const input = (file: string, image?: boolean) => {
     if (image) args.push('-loop','1','-framerate',String(fps))
@@ -94,7 +95,7 @@ export async function mixTimeline(cwd: string, clips: Clip[], sources: Map<strin
   filters.push(`${audio.join('')}amix=inputs=${audio.length}:duration=first:normalize=0,alimiter=limit=0.95:latency=1[aout]`)
   await command('ffmpeg', [...args, '-filter_complex', filters.join(';'), '-map', visual, '-map', '[aout]',
     '-t', String(duration), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-threads', '2', '-preset','fast',
-    '-b:v','440k','-maxrate','500k','-bufsize','500k','-c:a','aac','-b:a','64k','-movflags','+faststart','output.mp4'], cwd, 180_000)
+    '-b:v','440k','-maxrate','500k','-bufsize','500k','-c:a','aac','-b:a','64k','-movflags','+faststart','output.mp4'], cwd, extended?420_000:180_000)
   const output = await probeMedia('output.mp4',cwd)
   const video=output.streams.filter((stream)=>stream.codec_type==='video')
   const audioStreams=output.streams.filter((stream)=>stream.codec_type==='audio')
@@ -105,7 +106,7 @@ export async function mixTimeline(cwd: string, clips: Clip[], sources: Map<strin
   }
   await command('ffmpeg',['-hide_banner','-loglevel','error','-xerror','-nostdin','-threads','1',
     '-protocol_whitelist','file,pipe','-format_whitelist',mediaFormats,'-i','output.mp4',
-    '-map','0:v:0','-map','0:a:0','-f','null','-'],cwd,120_000)
+    '-map','0:v:0','-map','0:a:0','-f','null','-'],cwd,extended?240_000:120_000)
   if (Math.abs(renderedDuration - duration) > 0.2) throw new Error('Rendered duration did not match the master')
 }
 

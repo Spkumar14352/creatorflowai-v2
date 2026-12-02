@@ -32,3 +32,7 @@ Run on a dedicated CreatorFlowAI V2 staging project with disposable identities, 
 3. Verify separate analytics consent and compare supported counters to the real staged channel. Confirm missing values are omitted and disconnect follows the existing retention controls.
 4. In an independently approved Razorpay test account, verify immutable catalog terms, subscription authorization, authoritative activation, first and subsequent paid cycles, stale observation handling, duplicate webhook deliveries, and terminal status. Check the existing wallet records once per verified payment. Confirm a browser redirect and malformed invoice grant zero credits.
 5. Require independent Meta account, app review and API contract acceptance before exposing any controls. Keep live commercial billing and social publishing gated.
+
+## Phase 7E release acceptance
+
+Run the production and readiness preflights in V2 staging. Verify the scheduler's exclusive lane leases with independent operator processes, confirm sanitized logs, and test bounded shutdown and recovery. Verify a five-minute render only on an explicitly enabled host with the approved private storage limits. Repeat the full hosted user journey, using fixture content and separately authorized provider tasks. Run a staged backup and restore with managed Auth, private Storage and ledger checks. Record outcomes against the [release gates](RELEASE_ACCEPTANCE.md).

@@ -7,6 +7,8 @@ export default [
   { ignores: ['design/**', 'dist/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  { files: ['scripts/{doctor,workers,postgres-readiness,worker-config,worker-config.smoke}.mjs'], languageOptions: { globals: globals.node } },
+  { files: ['scripts/browser-smoke.mjs'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   { files: ['workers/**/*.ts'], languageOptions: { globals: globals.node } },
   { files: ['supabase/functions/**/*.ts'], languageOptions: { globals: { ...globals.browser, Deno: 'readonly' } } },
   {

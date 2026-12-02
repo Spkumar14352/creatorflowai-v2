@@ -1,32 +1,33 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { appearances, readAppearance, type Appearance } from '../../app/appearance'
 import { AcceptInvitation } from '../security/WorkspaceSecurity'
-import { Admin } from '../admin/Admin'
-import { CustomerSupport } from '../admin/Support'
-import { Settings } from '../settings/Settings'
 import { NotificationBell, NotificationCenter } from '../settings/Notifications'
 import { settingsSnapshot, settingsDefaults } from '../settings/data'
 import { Billing, WalletSummary } from '../billing/Billing'
 import { Analytics, AnalyticsSummary } from '../analytics/Analytics'
-import { AgentManager } from '../agents/AgentManager'
-import { PublishingStudio } from '../publishing/PublishingStudio'
-import { ApprovalCenter } from '../approvals/ApprovalCenter'
-import { Assistant } from '../assistant/Assistant'
-import { Planner } from '../planner/Planner'
-import { ProjectResearch } from '../research/ResearchStudio'
-import { BrandKit } from '../creative/BrandKit'
-import { CreativeStudio } from '../creative/CreativeStudio'
 import { studioTitles, type StudioKind } from '../creative/data'
-import { SceneProduction } from '../production/SceneProduction'
-import { Timeline } from '../production/Timeline'
-import { Storyboard } from '../production/Storyboard'
-import { ProductionCatalog } from '../production/ProductionCatalog'
 import { productionSections, type ProductionSection } from '../production/catalog'
 import { Account, Onboarding, ResetPassword } from './Account'
 import { Dashboard, ProjectWizard, ProjectWorkspace } from './Projects'
 import { loadProjects, loadTenants, organizeProject, writeProject, type Brand, type Project, type ProjectInput, type ProjectLibrary, type OrganizationChange } from './data'
+
+const Admin = lazy(() => import('../admin/Admin').then((module) => ({ default: module.Admin })))
+const CustomerSupport = lazy(() => import('../admin/Support').then((module) => ({ default: module.CustomerSupport })))
+const Settings = lazy(() => import('../settings/Settings').then((module) => ({ default: module.Settings })))
+const AgentManager = lazy(() => import('../agents/AgentManager').then((module) => ({ default: module.AgentManager })))
+const PublishingStudio = lazy(() => import('../publishing/PublishingStudio').then((module) => ({ default: module.PublishingStudio })))
+const ApprovalCenter = lazy(() => import('../approvals/ApprovalCenter').then((module) => ({ default: module.ApprovalCenter })))
+const Assistant = lazy(() => import('../assistant/Assistant').then((module) => ({ default: module.Assistant })))
+const Planner = lazy(() => import('../planner/Planner').then((module) => ({ default: module.Planner })))
+const ProjectResearch = lazy(() => import('../research/ResearchStudio').then((module) => ({ default: module.ProjectResearch })))
+const BrandKit = lazy(() => import('../creative/BrandKit').then((module) => ({ default: module.BrandKit })))
+const CreativeStudio = lazy(() => import('../creative/CreativeStudio').then((module) => ({ default: module.CreativeStudio })))
+const SceneProduction = lazy(() => import('../production/SceneProduction').then((module) => ({ default: module.SceneProduction })))
+const Timeline = lazy(() => import('../production/Timeline').then((module) => ({ default: module.Timeline })))
+const Storyboard = lazy(() => import('../production/Storyboard').then((module) => ({ default: module.Storyboard })))
+const ProductionCatalog = lazy(() => import('../production/ProductionCatalog').then((module) => ({ default: module.ProductionCatalog })))
 
 type Resource<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: T }
 
@@ -51,7 +52,7 @@ function Shell({ appearance, onAppearanceChange, nav, tools, children }: {
   children: ReactNode
 }) {
   return <div className="min-h-screen">
-    <a className="sr-only focus:not-sr-only" href="#studio-main">Skip to content</a>
+    <a className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-panel focus:p-3" href="#studio-main">Skip to content</a>
     <header className="border-b border-line bg-panel">
       <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
         <div className="flex items-center gap-3">
@@ -67,7 +68,7 @@ function Shell({ appearance, onAppearanceChange, nav, tools, children }: {
     </header>
     <div className={nav ? 'mx-auto flex max-w-screen-2xl flex-col md:flex-row' : 'mx-auto max-w-screen-2xl'}>
       {nav}
-      <main className="min-w-0 flex-1 px-5 py-8 sm:px-8" id="studio-main" tabIndex={-1}>{children}</main>
+      <main className="min-w-0 flex-1 px-5 py-8 sm:px-8" id="studio-main" tabIndex={-1}><Suspense fallback={<Loading label="Loading workspace page…" />}>{children}</Suspense></main>
     </div>
   </div>
 }
