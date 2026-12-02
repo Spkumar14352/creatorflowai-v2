@@ -1,5 +1,6 @@
+import {readJson} from '../_shared/request-body.ts'
 import {createClient} from 'npm:@supabase/supabase-js@2.119.2'
-import {bind,checkoutSignature,object,paymentPattern,razorpay,readBody,testMode,uuidPattern,verifyAndRecord,
+import {bind,checkoutSignature,object,paymentPattern,razorpay,testMode,uuidPattern,verifyAndRecord,
   type Purchase,type Rpc} from '../_shared/razorpay.ts'
 
 const url=Deno.env.get('SUPABASE_URL')??''
@@ -36,7 +37,7 @@ Deno.serve(async(request)=>{
   try {
     const {data,error}=await client.auth.getUser(authorization.slice(7))
     if(error||!data.user)return reply({error:'Sign in required'},401)
-    const input=object(JSON.parse(new TextDecoder().decode(await readBody(request,8192))))
+    const input=object(await readJson(request,8192).catch(()=>null))
     if(!input||typeof input.workspace!=='string'||!uuidPattern.test(input.workspace)||typeof input.purchase!=='string'||
       !uuidPattern.test(input.purchase)||!['create','verify'].includes(String(input.action)))return reply({error:'Invalid purchase request'},400)
     const workspace=input.workspace

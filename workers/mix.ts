@@ -4,6 +4,7 @@ import { writeFile } from 'node:fs/promises'
 import { overlays, type Clip } from '../src/features/production/timeline.ts'
 
 const exec = promisify(execFile)
+const mediaFormats='mov,mp4,m4a,3gp,3g2,mj2,image2,jpeg_pipe,png_pipe,webp_pipe,wav'
 export const maxMasterSeconds = 90
 type Source = { file: string; image: boolean }
 const seconds = (ms: number) => (ms / 1000).toFixed(3)
@@ -14,7 +15,7 @@ async function command(bin: string, args: string[], cwd: string, timeout: number
 
 export async function mediaDuration(file: string, cwd: string) {
   const { stdout } = await command('ffprobe', [
-    '-v', 'error', '-protocol_whitelist', 'file,pipe', '-show_entries', 'format=duration',
+    '-v', 'error', '-protocol_whitelist', 'file,pipe', '-format_whitelist',mediaFormats, '-show_entries', 'format=duration',
     '-of', 'default=noprint_wrappers=1:nokey=1', file,
   ], cwd, 15_000)
   const duration = Number(stdout.trim())
@@ -24,7 +25,7 @@ export async function mediaDuration(file: string, cwd: string) {
 
 export async function validateImage(file: string, cwd: string) {
   await command('ffmpeg', ['-hide_banner','-loglevel','error','-xerror','-nostdin',
-    '-protocol_whitelist','file,pipe','-threads','1','-i',file,'-frames:v','1','-f','null','-'], cwd, 20_000)
+    '-protocol_whitelist','file,pipe','-format_whitelist',mediaFormats,'-threads','1','-i',file,'-frames:v','1','-f','null','-'], cwd, 20_000)
 }
 
 export async function mixTimeline(cwd: string, clips: Clip[], sources: Map<string, Source>) {
@@ -33,7 +34,7 @@ export async function mixTimeline(cwd: string, clips: Clip[], sources: Map<strin
   const args = ['-hide_banner','-loglevel','error','-nostdin','-y','-filter_complex_threads','1']
   const input = (file: string, image?: boolean) => {
     if (image) args.push('-loop','1','-framerate','24')
-    args.push('-protocol_whitelist','file,pipe','-threads','1','-i',file)
+    args.push('-protocol_whitelist','file,pipe','-format_whitelist',mediaFormats,'-threads','1','-i',file)
   }
   input('master.mp4')
   const filters = ['[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p[v0]',

@@ -1,3 +1,4 @@
+import {readJson} from '../_shared/request-body.ts'
 const editions = new Set(['en', 'te', 'hi'])
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
@@ -27,7 +28,7 @@ export function createResearchHandler(origins: ReadonlySet<string>, authorize: A
     if (!token) return respond({ error: 'Sign in required' }, 401)
 
     let input: { brandId?: unknown; query?: unknown; language?: unknown } | null
-    try { input = await request.json() }
+    try { input = await readJson(request,4096) as typeof input }
     catch { return respond({ error: 'Invalid query' }, 400) }
     if (!input || typeof input.brandId !== 'string' || !uuid.test(input.brandId) ||
       typeof input.query !== 'string' || input.query.trim().length < 3 || input.query.length > 180 ||

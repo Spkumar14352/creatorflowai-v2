@@ -9,7 +9,7 @@ const [owner,other,viewer,manager,plan,privacy,another,hiddenPlan]=Array.from({l
 try {
   await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; create schema storage; create table storage.buckets(id text primary key,name text,public boolean)")
   await db.exec(readFileSync('supabase/ALL_PHASES.sql','utf8'))
-  for(const file of readdirSync('supabase/migrations').filter((name)=>/^20261(130|201)/.test(name)).sort())await db.exec(readFileSync('supabase/migrations/'+file,'utf8'))
+  for(const file of readdirSync('supabase/migrations').filter((name)=>/^20261(130|201|202)/.test(name)).sort())await db.exec(readFileSync('supabase/migrations/'+file,'utf8'))
   const value=async(sql,args=[])=>(await db.query(sql,args)).rows[0]?.value
   const identity=(id)=>db.query("select set_config('request.jwt.claim.sub',$1,false)",[id])
   const role=(name)=>db.exec('set role '+name)

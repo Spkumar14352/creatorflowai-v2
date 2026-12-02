@@ -6,7 +6,7 @@ const brandId = '1f6e7a2e-e6a0-4d2f-a440-9354687121c9'
 function request(language = 'te', query = 'Cities & history', token = true) {
   return new Request('https://project.example/functions/v1/research-sources', {
     method: 'POST',
-    headers: { Origin: origin, ...(token && { Authorization: 'Bearer fixture' }) },
+    headers: { Origin: origin, 'Content-Type':'application/json', ...(token && { Authorization: 'Bearer fixture' }) },
     body: JSON.stringify({ brandId, language, query }),
   })
 }

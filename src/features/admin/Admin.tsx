@@ -47,6 +47,25 @@ function commands(page:string,row:Row|null):Command[] {
   return []
 }
 
+function Readiness({client}:{client:SupabaseClient}) {
+  const [checks,setChecks]=useState<Record<string,string>|null>(null)
+  const [failed,setFailed]=useState(false)
+  useEffect(()=>{
+    const abort=new AbortController()
+    void client.rpc('cfa_security_readiness').abortSignal(abort.signal).then(({data,error})=>{
+      if(abort.signal.aborted)return
+      if(error)setFailed(true)
+      else setChecks(data as Record<string,string>)
+    })
+    return ()=>abort.abort()
+  },[client])
+  return <section className="studio-panel grid gap-3"><h2>Security readiness</h2>
+    {failed?<p role="alert">Current database checks are unavailable.</p>:!checks?<p role="status">Checking database observations…</p>:
+      <dl className="grid gap-2 sm:grid-cols-2">{Object.entries(checks).map(([label,value])=><div key={label}>
+        <dt className="text-sm text-muted">{label}</dt><dd>{value}</dd></div>)}</dl>}
+  </section>
+}
+
 function OutcomeChart({metrics}:{metrics:Record<string,unknown>}) {
   const completed=metrics['Completed jobs']
   const failed=metrics['Failed jobs']
@@ -309,6 +328,7 @@ export function Admin({client}:{client:SupabaseClient}) {
             <OutcomeChart metrics={current.metrics} />
             <p className="text-sm text-muted">Current balances and queues are point-in-time totals. Active-user activity, commercial revenue and recurring metrics are unavailable.</p>
           </>}
+          {path==='security'&&<Readiness client={client} />}
           {path==='agents'&&<OperationsDraft client={client} modules={access.modules} />}
           {current?.rows&&<section className="studio-panel grid min-w-0 gap-3">
             {!rows.length?<p>No matching records.</p>:<div className="overflow-x-auto">

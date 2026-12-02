@@ -10,7 +10,7 @@ export async function verifyMp4(bytes:Uint8Array) {
   const dir=await mkdtemp(join(tmpdir(),'cfa-publishing-'))
   try {
     await writeFile(join(dir,'source.mp4'),bytes)
-    const {stdout}=await probe('ffprobe',['-v','error','-protocol_whitelist','file,pipe','-of','json',
+    const {stdout}=await probe('ffprobe',['-v','error','-protocol_whitelist','file,pipe','-format_whitelist','mov,mp4,m4a,3gp,3g2,mj2','-enable_drefs','0','-of','json',
       '-show_entries','format=duration,format_name:stream=codec_type,codec_name,width,height','source.mp4'],{cwd:dir,timeout:15000,maxBuffer:65536})
     const data=JSON.parse(stdout)
     return String(data.format?.format_name??'').split(',').includes('mp4')&&Number(data.format?.duration)>0&&

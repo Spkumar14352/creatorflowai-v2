@@ -78,3 +78,7 @@ Settings adds persisted account and workspace preferences, scoped team controls,
 ### Phase 6C Platform Administration
 
 The protected `/admin` workspace adds platform roles, authorized operations, dual-approved ledger adjustments, worker observations, support and incidents. Hosted role, MFA and worker acceptance remain pending. [Phase 6C guide](docs/PHASE_6C.md)
+
+### Phase 7A security hardening
+
+Adds account TOTP controls, secure team invitations, enforced platform-credit limits, scoped personal export and deletion review, and administrator security observations. The two supported database installation paths and representative authorization boundaries are covered by disposable local tests. Hosted acceptance remains pending. [Setup and verification](docs/PHASE_7A.md) · [Staging checklist](docs/STAGING_ACCEPTANCE.md)

@@ -1,3 +1,4 @@
+import {readJson} from '../_shared/request-body.ts'
 type VersionRequest = { brandId: string; assetId: string; versionId: string; mode?: 'preview' }
 type DownloadAccess = {
   authenticate: () => Promise<boolean>
@@ -33,7 +34,7 @@ export function createDownloadHandler(origins: ReadonlySet<string>, accessFor: (
     if (!token) return reply(401, { error: 'Sign in required' })
 
     let input: unknown
-    try { input = await request.json() }
+    try { input = await readJson(request,2048) }
     catch { return reply(400, { error: 'Invalid request' }) }
     if (!isVersionRequest(input)) return reply(400, { error: 'Invalid request' })
 
@@ -42,7 +43,9 @@ export function createDownloadHandler(origins: ReadonlySet<string>, accessFor: (
       if (!await access.authenticate()) return reply(401, { error: 'Sign in required' })
       const { brandId, assetId, versionId, mode } = input
       const path = await access.findVerifiedPath({ brandId, assetId, versionId, ...(mode && { mode }) })
-      if (!path) return reply(404, { error: 'Media version is unavailable' })
+      const prefix=[brandId,assetId,versionId].map((part)=>part.toLowerCase()).join('/')+'/'
+      if (!path || !path.startsWith(prefix) || !/^source\.(mp4|wav|png|jpe?g|webp)$/.test(path.slice(prefix.length)))
+        return reply(404, { error: 'Media version is unavailable' })
       const url = await access.sign(path, mode === 'preview')
       return url ? reply(200, { url }) : reply(502, { error: 'Could not sign the download' })
     } catch {

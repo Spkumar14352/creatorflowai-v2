@@ -7,7 +7,7 @@ const ids = {
   assetId: '20a4e9ce-1b52-45f1-a748-dec750d83c32',
   versionId: '2cf8abda-2c6b-428d-baf2-5667fc17c0a7',
 }
-const objectPath = ids.brandId + '/' + ids.assetId + '/1/image.png'
+const objectPath = ids.brandId + '/' + ids.assetId + '/' + ids.versionId + '/source.png'
 const signedUrl = 'https://example.supabase.co/storage/v1/object/sign/cfa-private-media/file?token=fixture'
 
 function fixture() {
@@ -16,7 +16,7 @@ function fixture() {
   const sign = vi.fn<() => Promise<string | null>>().mockResolvedValue(signedUrl)
   const accessFor = vi.fn(() => ({ authenticate, findVerifiedPath, sign }))
   const handle = createDownloadHandler(new Set([origin]), accessFor)
-  const send = (body = ids, headers: Record<string, string> = { Authorization: 'Bearer fixture', Origin: origin }) =>
+  const send = (body = ids, headers: Record<string, string> = { Authorization: 'Bearer fixture', Origin: origin, 'Content-Type': 'application/json' }) =>
     handle(new Request('https://example.supabase.co/functions/v1/media-download', {
       method: 'POST', body: JSON.stringify(body), headers,
     }))
@@ -43,6 +43,16 @@ describe('media-download authorization handler', () => {
   it('does not sign a version unavailable to the authenticated lookup', async () => {
     const { send, findVerifiedPath, sign } = fixture()
     findVerifiedPath.mockResolvedValue(null)
+    expect((await send()).status).toBe(404)
+    expect(sign).not.toHaveBeenCalled()
+  })
+
+  it('rejects oversized bodies and storage keys outside the authorized version namespace', async () => {
+    const { send, findVerifiedPath, sign } = fixture()
+    const oversized={...ids,padding:'a'.repeat(2049)}
+    expect((await send(oversized)).status).toBe(400)
+    expect((await send(ids,{Authorization:'Bearer fixture','Content-Type':'text/plain'})).status).toBe(400)
+    findVerifiedPath.mockResolvedValue(objectPath.replace(ids.versionId,'other'))
     expect((await send()).status).toBe(404)
     expect(sign).not.toHaveBeenCalled()
   })

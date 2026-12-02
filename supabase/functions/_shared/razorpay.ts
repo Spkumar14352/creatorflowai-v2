@@ -19,26 +19,7 @@ export async function validSignature(secret:string,bytes:Uint8Array<ArrayBuffer>
 export const checkoutSignature=(secret:string,order:string,payment:string,signature:string)=>
   validSignature(secret,encoder.encode(order+'|'+payment),signature)
 
-export async function readBody(request:Request,limit=65536) {
-  if(Number(request.headers.get('content-length'))>limit)throw new Error('Request too large')
-  const stream=request.body?.getReader()
-  if(!stream)throw new Error('Request body required')
-  const chunks:Uint8Array[]=[]
-  let total=0
-  try {
-    for(;;) {
-      const part=await stream.read()
-      if(part.done)break
-      total+=part.value.byteLength
-      if(total>limit){await stream.cancel();throw new Error('Request too large')}
-      chunks.push(part.value)
-    }
-  } finally {stream.releaseLock()}
-  const bytes=new Uint8Array(total)
-  let position=0
-  for(const chunk of chunks){bytes.set(chunk,position);position+=chunk.byteLength}
-  return bytes
-}
+export {readBody} from './request-body.ts'
 
 export function object(input:unknown):Record<string,unknown>|null {
   return input&&typeof input==='object'&&!Array.isArray(input)?input as Record<string,unknown>:null
