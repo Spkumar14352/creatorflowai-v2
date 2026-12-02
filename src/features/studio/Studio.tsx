@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { appearances, readAppearance, type Appearance } from '../../app/appearance'
+import { Analytics, AnalyticsSummary } from '../analytics/Analytics'
 import { AgentManager } from '../agents/AgentManager'
 import { PublishingStudio } from '../publishing/PublishingStudio'
 import { ApprovalCenter } from '../approvals/ApprovalCenter'
@@ -65,7 +66,7 @@ function Shell({ appearance, onAppearanceChange, nav, children }: {
 
 function NewProject({ brand, save }: { brand: string; save: (input: ProjectInput) => Promise<void> }) {
   const [params] = useSearchParams()
-  return <ProjectWizard brand={brand} initialFormat={params.get('format') ?? undefined} onSave={save} />
+  return <ProjectWizard brand={brand} initialFormat={params.get('format') ?? undefined} initialName={params.get('name') ?? undefined} onSave={save} />
 }
 
 function ProjectRoute({ brand, library, save, archive, organize }: {
@@ -172,13 +173,14 @@ function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand
   if (projects.status === 'loading') return <Loading label="Loading projects…" />
   if (projects.status === 'error') return <Failure message={projects.message} retry={refresh} />
   return <Routes>
-    <Route path="/dashboard" element={<Dashboard projects={projects.data.projects} brand={brand.name} />} />
+    <Route path="/dashboard" element={<Dashboard projects={projects.data.projects} brand={brand.name} analytics={<AnalyticsSummary client={client} brandId={brand.id} />} />} />
     <Route path="/projects" element={<ProjectWorkspace library={projects.data} organize={organize} />} />
     <Route path="/projects/new" element={<NewProject brand={brand.name} save={(input) => save(input, null)} />} />
     <Route path="/projects/:projectId/storyboard" element={<ProductionEditor editor="storyboard" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/timeline" element={<ProductionEditor editor="timeline" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/production" element={<ProductionEditor editor="production" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/creative/:kind" element={<ProductionEditor editor="creative" client={client} brand={brand} projects={projects.data.projects} />} />
+    <Route path="/analytics" element={<Analytics client={client} brandId={brand.id} brandName={brand.name} projects={projects.data.projects} />} />
     <Route path="/agents" element={<AgentManager client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/publishing" element={<PublishingStudio client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/approvals" element={<ApprovalCenter client={client} brandId={brand.id} projects={projects.data.projects} />} />
@@ -253,6 +255,7 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
         <NavLink className="studio-nav" to="/planner">Content Planner</NavLink>
         <NavLink className="studio-nav" to="/approvals">Approval Center</NavLink>
         <NavLink className="studio-nav" to="/publishing">Social Publishing</NavLink>
+        <NavLink className="studio-nav" to="/analytics">Analytics</NavLink>
         <NavLink className="studio-nav" to="/agents">AI Agents</NavLink>
         {productionRoutes.map(([section, entry]) => <NavLink className="studio-nav" key={section} to={entry.path}>{entry.label}</NavLink>)}
       </nav>

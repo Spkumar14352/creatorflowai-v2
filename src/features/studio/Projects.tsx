@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { formats, languages, type Project, type ProjectInput, type ProjectLibrary, type OrganizationChange } from './data'
 
@@ -17,7 +17,7 @@ function ProjectCards({ projects }: { projects: Project[] }) {
   </ul>
 }
 
-export function Dashboard({ projects, brand }: { projects: Project[]; brand: string }) {
+export function Dashboard({ projects, brand, analytics }: { projects: Project[]; brand: string; analytics?: ReactNode }) {
   const active = projects.filter((project) => !project.archived_at)
   return <div className="grid gap-8">
     <header className="flex flex-wrap items-center justify-between gap-4">
@@ -32,6 +32,7 @@ export function Dashboard({ projects, brand }: { projects: Project[]; brand: str
         <Link className="studio-secondary" to="/projects/new?format=carousel">Carousel</Link>
       </div>
     </section>
+    {analytics}
     <section className="grid gap-4">
       <div className="flex items-center justify-between gap-4"><h2>Recent projects</h2><Link className="studio-link" to="/projects">View all</Link></div>
       {active.length ? <ProjectCards projects={active.slice(0, 6)} /> : <p className="studio-panel text-muted">Create your first project to get started.</p>}
@@ -112,16 +113,17 @@ export function ProjectWorkspace({ library, organize }: {
 
 const steps = ['Content format', 'Creative brief', 'Production settings', 'Review'] as const
 
-export function ProjectWizard({ brand, initialFormat, project, onSave, onArchive }: {
+export function ProjectWizard({ brand, initialFormat, initialName, project, onSave, onArchive }: {
   brand: string
   initialFormat?: string
+  initialName?: string
   project?: Project
   onSave: (input: ProjectInput) => Promise<void>
   onArchive?: () => Promise<void>
 }) {
   const [step, setStep] = useState(0)
   const [input, setInput] = useState<ProjectInput>({
-    name: project?.name ?? '',
+    name: project?.name ?? initialName?.slice(0, 120) ?? '',
     format: project?.content_type ?? (initialFormat && Object.hasOwn(formats, initialFormat) ? initialFormat : ''),
     description: project?.brief?.description ?? '',
     language: project?.brief?.language ?? 'en',

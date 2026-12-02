@@ -86,6 +86,7 @@ function TaskDetails({task,busy,retry}:{task:Task;busy:boolean;retry:()=>void}) 
     <p className="text-sm">Dependencies {task.task_spec.dependsOn.join(', ')||'None'}</p>
     {task.safe_error&&<p role="status">{errors[task.safe_error]??'Inspect the workflow activity.'}</p>}
     {task.state==='failed'&&task.attempts<task.task_spec.attemptLimit&&<button className="studio-secondary w-fit" disabled={busy} onClick={retry}>Retry local task</button>}
+    {task.task_spec.role==='analytics'&&<Link className="studio-link" to="/analytics">Open evidence and recommendations</Link>}
     {task.task_spec.role==='research'&&<Link className="studio-link" to="/research">Open Research &amp; SEO</Link>}
     {task.task_spec.role==='scriptwriter'&&<Link className="studio-link" to="/assistant">Open Assistant for a separately authorized draft</Link>}
     {task.task_spec.role==='publishing'&&<Link className="studio-link" to="/publishing">Open Social Publishing</Link>}
@@ -232,6 +233,7 @@ export function AgentManager({client,brandId,projects}:{client:SupabaseClient;br
           <label>Production objective<textarea required maxLength={3000} value={objective} onChange={(event)=>setObjective(event.target.value)} /></label>
           <label>Maximum workflow credits<input required type="number" min="0" max="1000000" step="0.000001" value={budget}
             onChange={(event)=>setBudget(event.target.value)} /></label>
+          {template==='analytics-review'&&<p className="text-sm text-muted">Synchronize a published project first. This plan captures its latest authorized channel evidence for the past 28 reporting days.</p>}
           <p className="text-sm text-muted">Executable steps use zero provider credits. Paid work must be approved separately in its studio.</p>
           <ol className="list-decimal space-y-2 pl-5 text-sm">
             {snapshot?.templates[template]?.map(([id,title,dependencies],index)=><li key={index}>{title}

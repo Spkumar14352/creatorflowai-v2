@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import type { AnalyticsEvidence } from './analytics/agent.ts'
 import { execute,type AgentWork } from './agents/executor.ts'
 
 function required(key:string) {
@@ -21,7 +22,12 @@ async function claim() {
   if(!work){console.log('No eligible agent tasks.');return}
   let output=null
   let failure=null
-  try { output=execute(work) }
+  try {
+    if (work.spec.role==='analytics')work.analytics=await rpc<AnalyticsEvidence>('cfa_analytics_agent_input',{
+      p_task:work.id,p_lease:work.lease,
+    })
+    output=execute(work)
+  }
   catch(error) {
     failure=error instanceof Error&&['unsupported_agent','invalid_output'].includes(error.message)?error.message:'execution_failed'
   }

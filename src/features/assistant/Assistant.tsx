@@ -18,7 +18,7 @@ export function Assistant({client,brandId,projects}:{client:SupabaseClient;brand
   const pinnedProject=params.get('project')??''
   const pinnedResearch=params.get('research')??''
   const [chats,setChats]=useState<Chat[]|null>(null)
-  const [chatId,setChatId]=useState('')
+  const [chatId,setChatId]=useState(params.get('conversation')??'')
   const [title,setTitle]=useState('')
   const [project,setProject]=useState(()=>projects.some((row)=>row.id===pinnedProject&&!row.archived_at)?pinnedProject:'')
   const [messages,setMessages]=useState<Message[]>([])

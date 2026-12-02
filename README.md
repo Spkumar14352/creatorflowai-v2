@@ -62,3 +62,7 @@ The Social Publishing Studio implements exact-approved YouTube drafts, schedulin
 ### Phase 5C AI Agent Manager
 
 The Agent Manager provides a 40-role catalog and durable, human-authorized workflow execution for zero-provider-credit production and export approval readiness reviews. Six production templates have explicit blocked steps where capabilities remain unavailable. Hosted staging acceptance is pending. See the [Phase 5C setup and readiness matrix](docs/PHASE_5C.md).
+
+### Phase 5D content analytics
+
+The Analytics workspace reports verified YouTube measurements when staging is configured. It includes source management, scoped reporting, observational experiments and a zero-credit Analytics Agent. Live YouTube acceptance and other platform adapters remain pending. [Phase 5D setup and metric catalog](docs/PHASE_5D.md)

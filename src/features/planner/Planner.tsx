@@ -183,6 +183,7 @@ export function Planner({ client, brandId, projects }: { client: SupabaseClient;
           {draft.project_id&&draft.id&&items?.some((item)=>item.id===draft.id)&&<Link className="studio-link"
             to={`/publishing?planner=${encodeURIComponent(draft.id)}`}>Open social publishing</Link>}
           {publishing[draft.id]&&<p className="text-sm text-muted">Publishing status · {publishingStates[publishing[draft.id]]??publishing[draft.id]}</p>}
+          {draft.project_id&&<Link className="studio-link" to={`/analytics?project=${encodeURIComponent(draft.project_id)}`}>View project performance</Link>}
           {draft.project_id&&<Link className="studio-link" to={`/approvals?project=${encodeURIComponent(draft.project_id)}`}>Open project approvals</Link>}
           <fieldset className="grid gap-3" disabled={busy||Boolean(published)}>
             <label>Content title<input required maxLength={160} value={draft.title} onChange={(e)=>setDraft({...draft,title:e.target.value})} /></label>
