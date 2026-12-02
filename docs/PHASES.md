@@ -28,3 +28,5 @@ Phase 5C implements two local deterministic workflows, its Agent Manager, and si
 Phase 5D adds YouTube analytics collection behind staging configuration, content intelligence, and a zero-credit Analytics Agent. Live provider and policy acceptance remain pending. [Phase 5D setup and capabilities](PHASE_5D.md)
 
 Phase 6A adds a test-only INR credit-pack checkout and billing workspace using the existing ledger. Recurring subscriptions and live payments remain unavailable. [Phase 6A status](PHASE_6A.md)
+
+Phase 6B adds Settings, read-only provider authentication, versioned encrypted credentials and in-app notifications. Generation continues through existing verified offers. [Phase 6B setup](PHASE_6B.md)

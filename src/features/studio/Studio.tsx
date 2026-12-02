@@ -1,7 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { appearances, readAppearance, type Appearance } from '../../app/appearance'
+import { Settings } from '../settings/Settings'
+import { NotificationBell, NotificationCenter } from '../settings/Notifications'
+import { settingsSnapshot, settingsDefaults } from '../settings/data'
 import { Billing, WalletSummary } from '../billing/Billing'
 import { Analytics, AnalyticsSummary } from '../analytics/Analytics'
 import { AgentManager } from '../agents/AgentManager'
@@ -37,10 +40,11 @@ function Failure({ message, retry }: { message: string; retry: () => void }) {
   </section>
 }
 
-function Shell({ appearance, onAppearanceChange, nav, children }: {
+function Shell({ appearance, onAppearanceChange, nav, tools, children }: {
   appearance: Appearance
   onAppearanceChange: (value: Appearance) => void
   nav?: ReactNode
+  tools?: ReactNode
   children: ReactNode
 }) {
   return <div className="min-h-screen">
@@ -51,11 +55,11 @@ function Shell({ appearance, onAppearanceChange, nav, children }: {
           <span aria-hidden="true" className="grid size-10 place-items-center rounded-control bg-brand font-heading font-extrabold text-white">CF</span>
           <div><p className="font-heading font-extrabold">CreatorFlowAI V2</p><p className="text-xs text-muted">by ProdXStore</p></div>
         </div>
-        <label className="flex items-center gap-2 text-sm">Appearance
+        <div className="flex flex-wrap items-center gap-3">{tools}<label className="flex items-center gap-2 text-sm">Appearance
           <select className="studio-control capitalize" value={appearance} onChange={(event) => onAppearanceChange(readAppearance(event.target.value))}>
             {appearances.map((option) => <option key={option} value={option}>{option}</option>)}
           </select>
-        </label>
+        </label></div>
       </div>
     </header>
     <div className={nav ? 'mx-auto flex max-w-screen-2xl flex-col md:flex-row' : 'mx-auto max-w-screen-2xl'}>
@@ -65,9 +69,31 @@ function Shell({ appearance, onAppearanceChange, nav, children }: {
   </div>
 }
 
-function NewProject({ brand, save }: { brand: string; save: (input: ProjectInput) => Promise<void> }) {
+function NewProject({ brand, save, client, workspace }: { brand: string;client:SupabaseClient;workspace:string; save: (input: ProjectInput) => Promise<void> }) {
   const [params] = useSearchParams()
-  return <ProjectWizard brand={brand} initialFormat={params.get('format') ?? undefined} initialName={params.get('name') ?? undefined} onSave={save} />
+  const [defaults,setDefaults]=useState<{format?:string;language?:string}|null>(null)
+  useEffect(()=>{
+    const abort=new AbortController()
+    void settingsDefaults(client,workspace,abort.signal).then((data)=>{
+      if(!abort.signal.aborted)setDefaults({format:data.format??undefined,language:data.language??undefined})
+    },()=>{if(!abort.signal.aborted)setDefaults({})})
+    return ()=>abort.abort()
+  },[client,workspace])
+  if(!defaults)return <Loading label="Loading project defaults…" />
+  return <ProjectWizard brand={brand} initialLanguage={defaults.language} initialFormat={params.get('format') ?? defaults.format} initialName={params.get('name') ?? undefined} onSave={save} />
+}
+
+function WorkspacePlanner({client,brand,projects}:{client:SupabaseClient;brand:Brand;projects:Project[]}) {
+  const [initial,setInitial]=useState<{zone?:string}|null>(null)
+  useEffect(()=>{
+    const abort=new AbortController()
+    void settingsDefaults(client,brand.workspace_id,abort.signal).then((value)=>{
+      if(!abort.signal.aborted)setInitial({zone:value.zone??undefined})
+    },()=>{if(!abort.signal.aborted)setInitial({})})
+    return ()=>abort.abort()
+  },[client,brand.workspace_id])
+  if(!initial)return <Loading label="Loading planner defaults…" />
+  return <Planner client={client} brandId={brand.id} projects={projects} initialZone={initial.zone} />
 }
 
 function ProjectRoute({ brand, library, save, archive, organize }: {
@@ -176,7 +202,7 @@ function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand
   return <Routes>
     <Route path="/dashboard" element={<Dashboard projects={projects.data.projects} brand={brand.name} analytics={<><WalletSummary client={client} workspace={brand.workspace_id} /><AnalyticsSummary client={client} brandId={brand.id} /></>} />} />
     <Route path="/projects" element={<ProjectWorkspace library={projects.data} organize={organize} />} />
-    <Route path="/projects/new" element={<NewProject brand={brand.name} save={(input) => save(input, null)} />} />
+    <Route path="/projects/new" element={<NewProject brand={brand.name} client={client} workspace={brand.workspace_id} save={(input) => save(input, null)} />} />
     <Route path="/projects/:projectId/storyboard" element={<ProductionEditor editor="storyboard" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/timeline" element={<ProductionEditor editor="timeline" client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/production" element={<ProductionEditor editor="production" client={client} brand={brand} projects={projects.data.projects} />} />
@@ -186,7 +212,7 @@ function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand
     <Route path="/publishing" element={<PublishingStudio client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/approvals" element={<ApprovalCenter client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/assistant" element={<Assistant client={client} brandId={brand.id} projects={projects.data.projects} />} />
-    <Route path="/planner" element={<Planner client={client} brandId={brand.id} projects={projects.data.projects} />} />
+    <Route path="/planner" element={<WorkspacePlanner client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/research" element={<ProjectResearch client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/research" element={<ProjectResearch client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId" element={<ProjectRoute brand={brand.name} library={projects.data} organize={organize}
@@ -215,10 +241,39 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
   const navigate = useNavigate()
+  const location=useLocation()
+  const [preferenceRevision,setPreferenceRevision]=useState(0)
+  const [compact,setCompact]=useState(false)
+  const [appearanceError,setAppearanceError]=useState('')
+  const appearanceHandler=useRef(theme.onAppearanceChange)
+  useEffect(()=>{appearanceHandler.current=theme.onAppearanceChange},[theme.onAppearanceChange])
+  useEffect(()=>{
+    const controller=new AbortController()
+    void settingsSnapshot(client,undefined,controller.signal).then((value)=>{
+      if(controller.signal.aborted)return
+      if(value.personal)appearanceHandler.current(readAppearance(value.personal.appearance))
+      document.documentElement.dataset.reducedMotion=String(value.personal?.preferences.reducedMotion===true)
+      setCompact(value.personal?.preferences.sidebar==='compact')
+    },()=>{})
+    return ()=>{controller.abort();delete document.documentElement.dataset.reducedMotion}
+  },[client,preferenceRevision])
+  function changeAppearance(value:Appearance) {
+    theme.onAppearanceChange(value)
+    void client.rpc('cfa_settings_appearance',{p_appearance:value}).then(({error})=>{
+      setAppearanceError(error?'Appearance was applied on this device. Account preference could not be saved.':'')
+    })
+  }
 
   useEffect(() => {
     let active = true
-    void loadTenants(client).then((data) => {
+    void loadTenants(client).then(async (data) => {
+      const first=data.brands[0]
+      if(first) {
+        const preferences=await settingsDefaults(client,first.workspace_id).catch(()=>null)
+        const preferred=preferences?.brand
+        if(active&&preferred&&data.brands.some((item)=>item.id===preferred&&item.workspace_id===first.workspace_id))
+          setSelectedBrand((current)=>current||preferred)
+      }
       if (active) setTenant({ status: 'ready', data })
     }, (failure: Error) => {
       if (active) setTenant({ status: 'error', message: failure.message })
@@ -240,7 +295,8 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
   const brand = tenant.status === 'ready'
     ? tenant.data.brands.find((item) => item.id === selectedBrand) ?? tenant.data.brands[0]
     : undefined
-  const nav = <aside className="flex flex-wrap items-start gap-4 border-b border-line bg-panel px-5 py-4 md:min-h-[calc(100vh-73px)] md:w-56 md:shrink-0 md:flex-col md:border-r md:border-b-0">
+  const workspace=brand?.workspace_id??(tenant.status==='ready'?tenant.data.workspaces[0]?.id:undefined)
+  const nav = <aside className={'flex flex-wrap items-start border-b border-line bg-panel py-4 md:min-h-[calc(100vh-73px)] md:shrink-0 md:flex-col md:border-r md:border-b-0 '+(compact?'gap-2 px-3 md:w-48':'gap-4 px-5 md:w-56')}>
     {brand && tenant.status === 'ready' && <>
       <label className="w-full text-sm">Brand<select className="studio-control mt-1 w-full" value={brand.id} onChange={(event) => {
         setSelectedBrand(event.target.value)
@@ -264,12 +320,18 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
       </nav>
     </>}
     {!brand&&tenant.status==='ready'&&tenant.data.workspaces.length>0&&<NavLink className="studio-nav" to="/billing">Billing</NavLink>}
+    <NavLink className="studio-nav" to="/settings">Settings</NavLink>
+    {appearanceError&&<p className="text-sm" role="status">{appearanceError}</p>}
     <button className="studio-link md:mt-auto" onClick={() => void signOut()}>Sign out</button>
     {error && <p role="alert">{error}</p>}
   </aside>
-  return <Shell {...theme} nav={nav}>
+  return <Shell {...theme} onAppearanceChange={changeAppearance} nav={nav}
+    tools={workspace&&<NotificationBell key={workspace} client={client} workspace={workspace} />}>
     {tenant.status === 'loading' ? <Loading label="Loading workspace…" />
       : tenant.status === 'error' ? <Failure message={tenant.message} retry={refresh} />
+      : location.pathname==='/settings' ? <Settings key={workspace??'personal'} client={client} workspace={workspace} brandId={brand?.id}
+        appearance={theme.appearance} apply={theme.onAppearanceChange} onSaved={()=>setPreferenceRevision((n)=>n+1)} />
+      : location.pathname==='/notifications' && workspace ? <NotificationCenter key={workspace} client={client} workspace={workspace} selectBrand={setSelectedBrand} />
       : brand ? <BrandStudio key={brand.id} client={client} brand={brand} onBrandChange={(id) => {
         setSelectedBrand(id)
         refresh()

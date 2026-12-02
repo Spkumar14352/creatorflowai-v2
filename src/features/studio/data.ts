@@ -10,7 +10,7 @@ export const formats = {
   audio: 'Audio',
 }
 
-export const languages = { en: 'English', te: 'Telugu', hi: 'Hindi', other: 'Other' }
+export const languages = { en: 'English', te: 'Telugu', hi: 'Hindi', ta: 'Tamil', other: 'Other' }
 export type Brief = { description: string; language: keyof typeof languages }
 export type Project = {
   id: string

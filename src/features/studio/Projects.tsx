@@ -113,10 +113,11 @@ export function ProjectWorkspace({ library, organize }: {
 
 const steps = ['Content format', 'Creative brief', 'Production settings', 'Review'] as const
 
-export function ProjectWizard({ brand, initialFormat, initialName, project, onSave, onArchive }: {
+export function ProjectWizard({ brand, initialFormat, initialName, initialLanguage, project, onSave, onArchive }: {
   brand: string
   initialFormat?: string
   initialName?: string
+  initialLanguage?: string
   project?: Project
   onSave: (input: ProjectInput) => Promise<void>
   onArchive?: () => Promise<void>
@@ -126,7 +127,7 @@ export function ProjectWizard({ brand, initialFormat, initialName, project, onSa
     name: project?.name ?? initialName?.slice(0, 120) ?? '',
     format: project?.content_type ?? (initialFormat && Object.hasOwn(formats, initialFormat) ? initialFormat : ''),
     description: project?.brief?.description ?? '',
-    language: project?.brief?.language ?? 'en',
+    language: project?.brief?.language ?? (initialLanguage && Object.hasOwn(languages, initialLanguage) ? initialLanguage as ProjectInput['language'] : 'en'),
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')

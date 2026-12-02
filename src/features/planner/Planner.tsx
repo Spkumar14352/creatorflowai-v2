@@ -19,15 +19,15 @@ const empty = (timezone: string) => ({ id:'', title:'',description:'',platform:'
   campaign_id:'',planned:'',deadline:'',timezone,stage:'idea' })
 const emptyCampaign = { id:'',name:'',objective:'',start:'',end:'' }
 
-export function Planner({ client, brandId, projects }: { client: SupabaseClient; brandId: string; projects: Project[] }) {
+export function Planner({ client, brandId, projects, initialZone=defaultZone }: { client: SupabaseClient; brandId: string; projects: Project[]; initialZone?:string }) {
   const [params] = useSearchParams()
-  const [zone,setZone] = useState(defaultZone)
-  const [date,setDate] = useState(() => localParts(new Date(),defaultZone).slice(0,10))
+  const [zone,setZone] = useState(initialZone)
+  const [date,setDate] = useState(() => localParts(new Date(),initialZone).slice(0,10))
   const [view,setView] = useState<'month'|'week'|'list'|'inbox'>('month')
   const [items,setItems] = useState<Item[] | null>(null)
   const [publishing,setPublishing] = useState<Record<string,string>>({})
   const [campaigns,setCampaigns] = useState<Campaign[]>([])
-  const [draft,setDraft] = useState(() => empty(defaultZone))
+  const [draft,setDraft] = useState(() => empty(initialZone))
   const [campaign,setCampaign] = useState(emptyCampaign)
   const [platform,setPlatform] = useState('')
   const [format,setFormat] = useState('')
@@ -133,7 +133,7 @@ export function Planner({ client, brandId, projects }: { client: SupabaseClient;
           {(['month','week','list','inbox'] as const).map((mode)=><button key={mode} className={view===mode?'studio-primary capitalize':'studio-secondary capitalize'}
             onClick={()=>setView(mode)} aria-pressed={view===mode}>{mode}</button>)}
           <label>Calendar date<input type="date" value={date} onChange={(e)=>{if(e.target.value)setDate(e.target.value)}} /></label>
-          <label>Calendar time zone<select value={zone} onChange={(e)=>setZone(e.target.value)}>{zones.map((item)=><option key={item}>{item}</option>)}</select></label>
+          <label>Calendar time zone<select value={zone} onChange={(e)=>setZone(e.target.value)}>{[...new Set([initialZone,zone,draft.timezone,...zones])].map((item)=><option key={item}>{item}</option>)}</select></label>
           <label>Filter platform<select value={platform} onChange={(e)=>setPlatform(e.target.value)}><option value="">All</option>
             {platforms.map((item)=><option key={item}>{item}</option>)}</select></label>
           <label>Filter format<select value={format} onChange={(e)=>setFormat(e.target.value)}><option value="">All</option>
@@ -200,7 +200,7 @@ export function Planner({ client, brandId, projects }: { client: SupabaseClient;
             </div>
             <label>Production status<select value={draft.stage} onChange={(e)=>setDraft({...draft,stage:e.target.value})}>
               {Object.entries(stages).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-            <label>Item time zone<select value={draft.timezone} onChange={(e)=>setDraft({...draft,timezone:e.target.value})}>{zones.map((item)=><option key={item}>{item}</option>)}</select></label>
+            <label>Item time zone<select value={draft.timezone} onChange={(e)=>setDraft({...draft,timezone:e.target.value})}>{[...new Set([initialZone,zone,draft.timezone,...zones])].map((item)=><option key={item}>{item}</option>)}</select></label>
             <label>Planned publication<input type="datetime-local" value={draft.planned} onChange={(e)=>setDraft({...draft,planned:e.target.value})} /></label>
             <label>Production deadline<input type="datetime-local" value={draft.deadline} onChange={(e)=>setDraft({...draft,deadline:e.target.value})} /></label>
             <label>Repeat weekly (additional occurrences)<input type="number" min={0} max={12} value={repeat}
