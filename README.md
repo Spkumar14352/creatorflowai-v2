@@ -70,3 +70,7 @@ The Analytics workspace reports verified YouTube measurements when staging is co
 ### Phase 6A billing
 
 The Billing workspace supports an operator-configured Razorpay INR test credit-pack flow, workspace ledger reporting and verified test receipts. Recurring and live checkout remain disabled. [Setup and readiness](docs/PHASE_6A.md)
+
+### Phase 6B Settings
+
+Settings adds persisted account and workspace preferences, scoped team controls, read-only BYOK verification, integration status and in-app notifications. BYOK and local generation remain disabled. [Phase 6B setup and readiness](docs/PHASE_6B.md)

@@ -86,3 +86,11 @@
     @apply justify-start text-muted hover:bg-raised aria-[current=page]:bg-raised aria-[current=page]:text-accent;
   }
 }
+
+[data-reduced-motion='true'] *,
+[data-reduced-motion='true'] *::before,
+[data-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
