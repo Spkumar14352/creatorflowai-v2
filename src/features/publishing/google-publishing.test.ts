@@ -78,3 +78,17 @@ describe('Google publishing protocol', () => {
     expect(await google.inspect('test', video, channel.replaceAll('a', 'b'), 'public')).toBe('failed')
   })
 })
+
+it('validates acknowledged offsets and sends one aligned chunk to the pinned session',async()=>{
+ const fetcher=vi.fn<typeof fetch>()
+  .mockResolvedValueOnce(new Response(null,{status:308,headers:{Range:'bytes=0-262143'}}))
+  .mockResolvedValueOnce(new Response(null,{status:308,headers:{Range:'bytes=0-100'}}))
+ const adapter=createGoogle({clientId:'fixture',secret:'fixture',callback:'https://example.test/callback'},fetcher)
+ const url='https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&upload_id=fixture123'
+ const chunk=new Uint8Array(262144)
+ await expect(adapter.uploadChunk(url,'fixture',786432,chunk,0)).resolves.toEqual({id:null,offset:262144})
+ expect(new Headers(fetcher.mock.calls[0][1]?.headers).get('Content-Range')).toBe('bytes 0-262143/786432')
+ await expect(adapter.uploadChunk(url,'fixture',786432,chunk,262144)).rejects.toThrow(/session_unavailable/)
+ await expect(adapter.uploadChunk(url,'fixture',786432,new Uint8Array(15),0)).rejects.toThrow(/session_unavailable/)
+ expect(fetcher).toHaveBeenCalledTimes(2)
+})

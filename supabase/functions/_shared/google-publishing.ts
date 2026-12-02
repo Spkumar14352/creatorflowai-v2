@@ -102,17 +102,6 @@ export function createGoogle(app:GoogleApp, fetcher=fetch) {
     }
     throw new ProviderError('rate_limited')
   }
-  async function fail(response:Response):Promise<never> {
-    if(response.status===401)throw new ProviderError('expired')
-    if(response.status===429)throw new ProviderError('rate_limited')
-    if(response.status===403) {
-      const body=await response.json().catch(()=>null)
-      const reason=body?.error?.errors?.[0]?.reason
-      if(['quotaExceeded','rateLimitExceeded','userRateLimitExceeded','dailyLimitExceeded'].includes(reason))throw new ProviderError('rate_limited')
-      throw new ProviderError('permission_required')
-    }
-    throw new ProviderError(response.status>=500?'ambiguous':'provider_failed')
-  }
   async function credentials(values:Record<string,string>, prior?:Credentials) {
     const response=await fetcher(tokenEndpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
       headers:{'Content-Type':'application/x-www-form-urlencoded'},
@@ -155,22 +144,13 @@ export function createGoogle(app:GoogleApp, fetcher=fetch) {
       return uploadEndpoint(response.headers.get('Location')??'')
     },
     async session(reference:string,access:string,size:number,bytes?:Uint8Array<ArrayBuffer>,offset=0) {
-      const response=await fetcher(uploadEndpoint(reference),{method:'PUT',redirect:'manual',
-        signal:AbortSignal.timeout(90000),headers:{Authorization:`Bearer ${access}`,
-          'Content-Range':bytes?`bytes ${offset}-${size-1}/${size}`:`bytes */${size}`,
-          ...(bytes?{'Content-Type':'video/mp4'}:{'Content-Length':'0'})},body:bytes?.slice(offset)})
-      if(response.status===308) {
-        const range=response.headers.get('Range')
-        const match=range?.match(/^bytes=0-(\d+)$/)
-        const next=match?Number(match[1])+1:0
-        if((range&&!match)||!Number.isSafeInteger(next)||next<0||next>=size)throw new ProviderError('session_unavailable')
-        return {offset:next,id:null}
+      return resumableTransfer(fetcher,reference,access,size,bytes?.slice(offset),offset)
+    },
+    async uploadChunk(reference:string,access:string,size:number,bytes:Uint8Array<ArrayBuffer>,offset:number) {
+      if (!bytes.length || (offset+bytes.length<size && bytes.length%(256*1024)!==0)) {
+        throw new ProviderError('session_unavailable')
       }
-      if(response.status===404||response.status===410)throw new ProviderError('session_unavailable')
-      if(!response.ok)await fail(response)
-      const result=await response.json()
-      if(!videoId.test(result?.id??''))throw new ProviderError('ambiguous')
-      return {offset:size,id:result.id as string}
+      return resumableTransfer(fetcher,reference,access,size,bytes,offset)
     },
     async inspect(access:string,id:string,external:string,visibility:string) {
       if(!videoId.test(id)||!channelId.test(external))throw new ProviderError('provider_failed')
@@ -184,6 +164,44 @@ export function createGoogle(app:GoogleApp, fetcher=fetch) {
         row.processingDetails?.processingStatus==='succeeded'?'confirmed':'pending'
     },
   }
+}
+
+async function fail(response:Response):Promise<never> {
+  if(response.status===401)throw new ProviderError('expired')
+  if(response.status===429)throw new ProviderError('rate_limited')
+  if(response.status===403) {
+    const body=await response.json().catch(()=>null)
+    const reason=body?.error?.errors?.[0]?.reason
+    if(['quotaExceeded','rateLimitExceeded','userRateLimitExceeded','dailyLimitExceeded'].includes(reason))throw new ProviderError('rate_limited')
+    throw new ProviderError('permission_required')
+  }
+  throw new ProviderError(response.status>=500?'ambiguous':'provider_failed')
+}
+
+async function resumableTransfer(fetcher:typeof fetch,reference:string,access:string,size:number,
+ bytes?:Uint8Array<ArrayBuffer>,offset=0) {
+ if(!Number.isSafeInteger(size)||size<1||!Number.isSafeInteger(offset)||offset<0||
+   (bytes&&(!bytes.length||offset+bytes.length>size)))throw new ProviderError('session_unavailable')
+ const end=offset+(bytes?.length??0)
+ const response=await fetcher(uploadEndpoint(reference),{method:'PUT',redirect:'manual',
+  signal:AbortSignal.timeout(90000),headers:{Authorization:`Bearer ${access}`,
+   'Content-Range':bytes?`bytes ${offset}-${end-1}/${size}`:`bytes */${size}`,
+   'Content-Length':String(bytes?.length??0),...(bytes?{'Content-Type':'video/mp4'}:{})},body:bytes})
+ if(response.status===308) {
+   if(response.headers.has('Location'))throw new ProviderError('session_unavailable')
+   const range=response.headers.get('Range')
+   const match=range?.match(/^bytes=0-(\d+)$/)
+   const next=match?Number(match[1])+1:0
+   if((range&&!match)||!Number.isSafeInteger(next)||next<offset||next>=size||(bytes&&(next>end||next===offset)))
+    throw new ProviderError('session_unavailable')
+   return {offset:next,id:null}
+ }
+ if(response.status===404||response.status===410)throw new ProviderError('session_unavailable')
+ if(response.status!==200&&response.status!==201)await fail(response)
+ if(bytes&&end!==size)throw new ProviderError('ambiguous')
+ const result=await response.json()
+ if(!videoId.test(result?.id??''))throw new ProviderError('ambiguous')
+ return {offset:size,id:result.id as string}
 }
 
 export type YoutubeSettings = { title:string;description:string;tags:string[];category:string;

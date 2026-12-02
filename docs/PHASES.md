@@ -38,3 +38,5 @@ Phase 7A adds authentication, invitation, wallet budget, database preflight and 
 Phase 7B adds opt-in resumable media validation, timeline previews, subtitle tools, worker render profiles and bounded verified MP4 packages. Long-form and hosted acceptance remain pending. [Phase 7B status](PHASE_7B.md)
 
 Phase 7C adds gated text execution for OpenAI BYOK and local Ollama, workflow-attributed Assistant credits and an exact storyboard checkpoint. Live providers, local hardware and end-to-end automated media generation remain pending. [Phase 7C status](PHASE_7C.md)
+
+Phase 7D adds streamed YouTube upload recovery, bounded analytics reads and test subscription lifecycle and fulfillment. Meta, hosted acceptance and live billing remain pending. [Phase 7D status](PHASE_7D.md)

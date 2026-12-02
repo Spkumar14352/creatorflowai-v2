@@ -34,3 +34,5 @@ Phase 6C extends platform administration through `202612010010_phase_6_admin_ope
 Phase 7B adds `202612020002_phase_7_advanced_media_rendering.sql` after the Phase 7A migration. Run the [media preflight](../supabase/tests/media_rendering_preflight.sql), then follow the [manual apply and staging gates](PHASE_7B.md). The migration leaves profile renders and workspace resumable upload policy disabled by default.
 
 Phase 7C adds `202612020003_phase_7_ai_execution_local_workers.sql` after Phase 7B. Run the read-only [AI execution preflight](../supabase/tests/ai_execution_preflight.sql), then follow the [manual migration guide](PHASE_7C.md). New workspaces remain disabled until a reviewed policy is added.
+
+Phase 7D adds `202612020004_phase_7_social_commercial_billing.sql` after Phase 7C. Run the [social and commercial preflight](../supabase/tests/social_commercial_preflight.sql) and follow the [manual apply steps](PHASE_7D.md).

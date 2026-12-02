@@ -1,0 +1,9 @@
+# Commercial billing architecture
+
+The existing catalog is immutable and remains the source for exact terms. Phase 7D adds a Razorpay test-plan mapping and a distinct subscription snapshot and period history. A plan observation independently validates the bound test plan, currency, cadence, quantity, count and subscription reference. Read observations are timestamped to discard stale results. New creation is a one-way state change before dispatch to prevent blind duplication.
+
+Raw signed webhook requests record references in the existing durable queue. The worker independently obtains the subscription, captured payment and a uniquely matched paid invoice queried by subscription and payment. It validates original price, INR currency, order/invoice linkage, no refunded amount, and the invoice's billing interval. Missing evidence sends the event through bounded retries or operator review.
+
+Subscription-cycle fulfillment locks the existing wallet, checks for overlapping verified cycles, records unique invoice, order and payment identifiers, and uses the shared append-only credit ledger. Replays are idempotent. One-time and recurring fulfillment share an order boundary. Entitlements use the current active period and exact verified paid cycle, and are only enforced for the optional extended private YouTube test upload. Existing workspace access and older verified exports retain their established policy. Zero-cost local and BYOK activity remain separate.
+
+The test paths only accept test credentials and allowlisted test workspaces. Use a physically separate V2 staging database to ensure test balances never mix with production balances. No live subscription flags are supplied. Merchant verification, production isolation, statutory tax configuration, entitlement policy, cancellations, refunds, disputes, and governing legal review remain pending. Existing test receipts are informational.

@@ -1,3 +1,5 @@
+import {sha256} from '@noble/hashes/sha2.js'
+import {bytesToHex} from '@noble/hashes/utils.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { YoutubeMetadata } from '../publishing/metadata'
 import { requestMediaDownload } from '../production/media'
@@ -69,4 +71,31 @@ export async function verifiedArtifactBlob(client:SupabaseClient,brand:string,ar
     (byte)=>byte.toString(16).padStart(2,'0')).join('')
   if (hash !== checksum) throw new Error('The checksum differs from the review snapshot.')
   return new Blob([bytes],{type:artifact.mime_type})
+}
+
+
+export async function verifiedVideoStream(client:SupabaseClient,brand:string,artifact:Artifact,checksum:string,signal:AbortSignal) {
+  const expected=artifact.size_bytes
+  if(artifact.mime_type!=='video/mp4'||!expected||expected>67108864||!/^[a-f0-9]{64}$/.test(checksum))
+    throw new Error('Streaming verification is unavailable for this version.')
+  const signed=await requestMediaDownload(client,brand,artifact.asset_id,artifact.id,signal)
+  const response=await fetch(signed,{signal,cache:'no-store',redirect:'error'})
+  const reader=response.body?.getReader()
+  if(!response.ok||!reader)throw new Error('Could not stream the private artifact.')
+  const hash=sha256.create()
+  let length=0
+  try {
+    for(;;){
+      const item=await reader.read()
+      if(item.done)break
+      length+=item.value.length
+      if(length>expected)throw new Error('The file size differs from the review snapshot.')
+      hash.update(item.value)
+    }
+  } finally {
+    await reader.cancel().catch(()=>{})
+    reader.releaseLock()
+  }
+  if(length!==expected||bytesToHex(hash.digest())!==checksum)throw new Error('The file differs from the review snapshot.')
+  return requestMediaDownload(client,brand,artifact.asset_id,artifact.id,signal,'preview')
 }
