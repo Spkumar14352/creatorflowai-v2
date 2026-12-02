@@ -23,3 +23,6 @@ verify_jwt = false
 
 [functions.media-resumable]
 verify_jwt = false
+
+[functions.local-ai-worker]
+verify_jwt = false

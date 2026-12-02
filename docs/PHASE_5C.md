@@ -110,3 +110,5 @@ All entries have definition and prompt version 1. **Local** means implemented an
 | Operations | System Monitoring Agent | Local |
 | Operations | Issue Triage Agent | Local |
 | Operations | Developer and Maintenance Agent | Unavailable |
+
+Phase 7C permits a current human-authorized Assistant offer to use a workflow credit ceiling and adds one exact reviewed-storyboard checkpoint. The earlier limits still apply to the deterministic agent worker itself. [Current agent workflow scope](AGENT_PRODUCTION_WORKFLOWS.md)

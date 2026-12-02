@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import {ExternalDraft} from '../ai/ExternalDraft'
 import type { Project } from '../studio/data'
 import { destinationLink, emptyPlan, handoffLabels, tasks, validatePlan, type Plan, type Target } from './plan'
 
@@ -10,6 +11,8 @@ type Revision={id:string;version_no:number;plan:Plan}
 type Offer={price_id:string;credits:number;model_key:string;languages?:string[]}
 type Research={id:string;topic:string;version_no:number;project_id:string|null}
 type Job={id:string;status:string}
+type Execution={mode:string;stage:string;inputTokens:number|null;outputTokens:number|null}
+type Workflow={id:string;template_key:string;budget:number;plan_hash:string}
 type Handoff={plan_id:string;target:Target;destination_id:string}
 const statuses:Record<string,string>={queued:'Queued',processing:'Processing',completed:'Draft available',failed:'Failed',cancelled:'Cancelled'}
 
@@ -25,7 +28,10 @@ export function Assistant({client,brandId,projects}:{client:SupabaseClient;brand
   const [plans,setPlans]=useState<Revision[]>([])
   const [offers,setOffers]=useState<Offer[]>([])
   const [research,setResearch]=useState<Research[]>([])
+  const [workflowOptions,setWorkflowOptions]=useState<Workflow[]>([])
+  const [workflowId,setWorkflowId]=useState('')
   const [job,setJob]=useState<Job|null>(null)
+  const [execution,setExecution]=useState<(Execution&{id:string})|null>(null)
   const [kind,setKind]=useState('script')
   const [language,setLanguage]=useState('en')
   const [prompt,setPrompt]=useState('')
@@ -45,6 +51,7 @@ export function Assistant({client,brandId,projects}:{client:SupabaseClient;brand
   const requests=useRef<Record<string,{key:string;id:string}>>({})
   const chat=chats?.find((item)=>item.id===chatId)
   const applicableOffers=offers.filter((item)=>Array.isArray(item.languages)&&item.languages.includes(language))
+  const workflow=workflowId?workflowOptions.find((item)=>item.id===workflowId):undefined
   const offer=applicableOffers.find((item)=>item.price_id===price)
   const contextualResearch=research.filter((item)=>!item.project_id||item.project_id===chat?.project_id)
   const active=projects.filter((row)=>!row.archived_at)
@@ -116,6 +123,7 @@ export function Assistant({client,brandId,projects}:{client:SupabaseClient;brand
   }
 
   function select(id:string) {
+    setWorkflowId('')
     setChatId(id);setMessages([]);setPlans([]);setPlan(emptyPlan);setSource('');setSaved(null)
     setJob(null);setPrompt('');setResearchId(pinnedResearch);setApproved(false);setDestination('')
   }
@@ -131,6 +139,24 @@ export function Assistant({client,brandId,projects}:{client:SupabaseClient;brand
     },'Conversation saved.')
   }
 
+  useEffect(()=>{
+    if(!chatId)return
+    const abort=new AbortController()
+    void client.rpc('cfa_workflow_assistant_options',{p_brand:brandId,p_conversation:chatId}).abortSignal(abort.signal).then(({data,error})=>{
+      if(!abort.signal.aborted)setWorkflowOptions(!error&&Array.isArray(data)?data:[])
+    })
+    return ()=>abort.abort()
+  },[client,brandId,chatId,revision])
+
+  useEffect(()=>{
+    if(!job)return
+    const abort=new AbortController()
+    void client.rpc('cfa_ai_text_status',{p_brand:brandId,p_job:job.id}).abortSignal(abort.signal).then(({data,error})=>{
+      if(!abort.signal.aborted)setExecution(!error&&data?{...data,id:job.id}:null)
+    })
+    return ()=>abort.abort()
+  },[client,brandId,job])
+
   function saveNote() {
     if(!chatId||!prompt.trim())return
     void run(async()=>{
@@ -143,13 +169,14 @@ export function Assistant({client,brandId,projects}:{client:SupabaseClient;brand
   }
 
   function submit() {
-    if(!chat?.project_id||!offer||!approved||!prompt.trim())return
+    if(kind==='translation'||!chat?.project_id||!offer||!approved||!prompt.trim()||(workflowId&&(!workflow||!['script','scenes'].includes(kind))))return
     const context=contextualResearch.some((row)=>row.id===researchId)?researchId:null
     void run(async()=>{
-      const id=identifier('request',JSON.stringify([chatId,prompt,kind,language,context,offer.price_id,offer.credits]))
-      const {data,error}=await client.rpc('cfa_submit_assistant',{
+      const id=identifier('request',JSON.stringify([chatId,prompt,kind,language,context,offer.price_id,offer.credits,workflow?.id,workflow?.plan_hash]))
+      const {data,error}=await client.rpc(workflow?'cfa_submit_workflow_assistant':'cfa_submit_assistant',{
         p_brand:brandId,p_conversation:chatId,p_request:id,p_prompt:prompt,p_format:kind,p_language:language,
         p_research:context,p_price:offer.price_id,p_credits:offer.credits,
+        ...(workflow?{p_workflow:workflow.id,p_plan_hash:workflow.plan_hash}:{}),
       })
       if(error)throw error
       setJob({id:String(data),status:'queued'});setPrompt('');setApproved(false)
@@ -219,7 +246,7 @@ export function Assistant({client,brandId,projects}:{client:SupabaseClient;brand
             }} /></label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label>Draft task<select value={kind} onChange={(e)=>{setKind(e.target.value);setApproved(false)}}>
-                {Object.entries(tasks).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+                {Object.entries({...tasks,translation:'Translation draft (local or BYOK)'}).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
               <label>Output language code<input maxLength={30} value={language} onChange={(e)=>{setLanguage(e.target.value);setApproved(false)}} /></label>
             </div>
             <label>Research context<select value={contextualResearch.some((row)=>row.id===researchId)?researchId:''} onChange={(e)=>{setResearchId(e.target.value);setApproved(false)}}>
@@ -232,14 +259,31 @@ export function Assistant({client,brandId,projects}:{client:SupabaseClient;brand
             }}><option value="">Choose an offer</option>{applicableOffers.map((item)=><option key={item.price_id} value={item.price_id}>
               {item.model_key} · {item.credits} credits</option>)}</select></label>
               :<p className="text-sm text-muted">{chat.project_id?'No verified Assistant offers are available for this language.':'Link a project in a new conversation to request paid AI.'}</p>}
+            {(workflowOptions.length>0||workflowId)&&<label>Attribute platform spend<select value={workflowId}
+              onChange={(event)=>{setWorkflowId(event.target.value);setApproved(false)}}>
+              <option value="">Standalone request</option>
+              {workflowOptions.map((item)=><option key={item.id} value={item.id}>{item.template_key} · {item.budget} credit ceiling</option>)}
+            </select></label>}
+            {workflowId&&!['script','scenes'].includes(kind)&&<p className="text-sm text-muted">Workflow spending supports script and scene drafts.</p>}
             {offer&&chat.project_id&&<label className="studio-option"><input type="checkbox" checked={approved}
               onChange={(e)=>setApproved(e.target.checked)} />Approve {offer.credits} credits and sending this context to OpenAI.</label>}
             <div className="flex flex-wrap gap-2">
               <button className="studio-secondary" disabled={!prompt.trim()} onClick={saveNote}>Save note</button>
-              <button className="studio-primary" disabled={!prompt.trim()||!chat.project_id||!offer||!approved} onClick={submit}>Approve and queue draft</button>
+              <button className="studio-primary" disabled={kind==='translation'||!prompt.trim()||!chat.project_id||!offer||!approved||Boolean(workflowId&&(!workflow||!['script','scenes'].includes(kind)))} onClick={submit}>Approve and queue draft</button>
             </div>
           </fieldset>
-          {job&&<p className="text-sm text-muted" role="status">{statuses[job.status]??job.status}</p>}
+          {chat.project_id&&<ExternalDraft key={chat.id} client={client} brand={brandId} conversation={chat.id}
+            language={language} prompt={prompt} format={kind} blocked={busy} onQueued={refresh} />}
+          {job&&<p className="text-sm text-muted" role="status">{execution?.id===job.id?
+            execution.mode+' · '+execution.stage.replaceAll('_',' '):statuses[job.status]??job.status}
+            {execution?.id===job.id&&execution.inputTokens!==null&&execution.outputTokens!==null&&
+              ' · Reported tokens '+execution.inputTokens+' in / '+execution.outputTokens+' out'}</p>}
+          {job&&execution?.id===job.id&&execution.stage==='queued'&&<button className="studio-secondary w-fit" disabled={busy}
+            onClick={()=>void run(async()=>{
+              const {error}=await client.rpc('cfa_ai_cancel_text',{p_brand:brandId,p_job:job.id})
+              if(error)throw error
+              setJob({...job,status:'cancelled'})
+            },'Queued text draft cancelled.')}>Cancel queued text draft</button>}
         </section>
         <form className="studio-panel grid gap-3" onSubmit={savePlan}>
           <h2>Draft review</h2>

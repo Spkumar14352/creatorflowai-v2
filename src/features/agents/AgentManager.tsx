@@ -77,13 +77,40 @@ function AgentInspector({agent,config,active,busy,save}:{agent:AgentDefinition;c
   </aside>
 }
 
-function TaskDetails({task,busy,retry}:{task:Task;busy:boolean;retry:()=>void}) {
+type StoryboardChoice={id:string;version_no:number;content_hash:string}
+function StoryboardCheckpoint({client,brand,task,busy,attach}:{
+ client:SupabaseClient;brand:string;task:string;busy:boolean;attach:(item:StoryboardChoice)=>void
+}) {
+ const [choices,setChoices]=useState<StoryboardChoice[]>([])
+ const [selected,setSelected]=useState('')
+ useEffect(()=>{
+  const request=new AbortController()
+  void client.rpc('cfa_ai_storyboard_choices',{p_brand:brand,p_task:task}).abortSignal(request.signal).then(({data,error})=>{
+   if(!request.signal.aborted&&!error&&Array.isArray(data))setChoices(data)
+  })
+  return ()=>request.abort()
+ },[client,brand,task])
+ const match=choices.find((item)=>item.id===selected)
+ if(!choices.length)return <p className="text-sm text-muted">A brand manager can attach a reviewed storyboard from this project.</p>
+ return <div className="grid gap-2">
+  <label>Reviewed storyboard<select value={selected} onChange={(event)=>setSelected(event.target.value)}>
+   <option value="">Choose exact version</option>
+   {choices.map((item)=><option key={item.id} value={item.id}>Revision {item.version_no} · {item.content_hash.slice(0,12)}</option>)}
+  </select></label>
+  <button className="studio-secondary w-fit" disabled={busy||!match} onClick={()=>{if(match)attach(match)}}>Attach reviewed version</button>
+ </div>
+}
+function TaskDetails({task,busy,retry,client,brand,attach}:{
+ task:Task;busy:boolean;retry:()=>void;client:SupabaseClient;brand:string;attach:(item:StoryboardChoice)=>void
+}) {
   return <aside className="studio-panel grid gap-3">
     <h2>{task.task_spec.title}</h2>
     <p>{agentById.get(task.task_spec.role)?.name} · <span className="capitalize">{display(task.state)}</span></p>
     <p className="text-sm text-muted">Attempts {task.attempts} / {task.task_spec.attemptLimit} · Agent {task.task_spec.definitionVersion} ·
       Prompt {task.task_spec.promptVersion} · Settings {task.task_spec.configRevision}</p>
     <p className="text-sm">Dependencies {task.task_spec.dependsOn.join(', ')||'None'}</p>
+    {task.task_spec.title==='Reviewed storyboard'&&['pending','blocked'].includes(task.state)&&
+      <StoryboardCheckpoint key={task.id} client={client} brand={brand} task={task.id} busy={busy} attach={attach} />}
     {task.safe_error&&<p role="status">{errors[task.safe_error]??'Inspect the workflow activity.'}</p>}
     {task.state==='failed'&&task.attempts<task.task_spec.attemptLimit&&<button className="studio-secondary w-fit" disabled={busy} onClick={retry}>Retry local task</button>}
     {task.task_spec.role==='analytics'&&<Link className="studio-link" to="/analytics">Open evidence and recommendations</Link>}
@@ -259,7 +286,7 @@ export function AgentManager({client,brandId,projects}:{client:SupabaseClient;br
           <p className="capitalize">{display(run.state)} · {runTasks.filter((row)=>row.state==='completed').length} / {runTasks.length} tasks completed</p>
           <dl className="grid gap-1 text-sm">
             <dt>Started</dt><dd>{date(run.started_at)}</dd><dt>Finished</dt><dd>{date(run.finished_at)}</dd>
-            <dt>Provider usage</dt><dd>0 credits · Local tasks only</dd><dt>Workflow maximum</dt><dd>{run.budget} credits</dd>
+            <dt>Provider usage</dt><dd>Worker steps use zero credits. Attributed Assistant requests are recorded in Billing.</dd><dt>Workflow maximum</dt><dd>{run.budget} credits</dd>
             <dt>Workflow ID</dt><dd className="break-all">{run.id}</dd><dt>Initiating user</dt><dd className="break-all">{run.initiated_by??'Unavailable'}</dd>
             <dt>Exact plan SHA-256</dt><dd className="break-all">{run.plan_hash}</dd>
           </dl>
@@ -293,7 +320,9 @@ export function AgentManager({client,brandId,projects}:{client:SupabaseClient;br
           aria-pressed={row.id===taskId} onClick={()=>setTaskId(row.id)}>{row.task_spec.title} · {display(row.state)}</button>)}
         {!listedTasks.length&&<p>No matching tasks.</p>}
       </section>
-      {task&&<TaskDetails task={task} busy={busy} retry={()=>void mutate('cfa_agent_retry',{p_id:task.id},'Retry scheduled.')} />}
+      {task&&<TaskDetails task={task} busy={busy} client={client} brand={brandId}
+        attach={(choice)=>void mutate('cfa_ai_attach_storyboard',{p_task:task.id,p_storyboard:choice.id,p_content_hash:choice.content_hash},
+         'Reviewed storyboard attached.')} retry={()=>void mutate('cfa_agent_retry',{p_id:task.id},'Retry scheduled.')} />}
     </div>}
     {tab==='Activity'&&<section className="studio-panel grid gap-3"><h2>Activity log</h2>
       {!snapshot?.events.length&&<p>No activity yet.</p>}

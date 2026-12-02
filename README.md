@@ -86,3 +86,7 @@ Adds account TOTP controls, secure team invitations, enforced platform-credit li
 ### Phase 7B media and rendering
 
 Adds opt-in resumable MP4/WAV ingest, private previews, mixed timeline playback, subtitle tools, leased profile renders and bounded verified export packages. Local renders reached 90 seconds at 1080p. Hosted upload and worker acceptance, long-form segmented processing and larger profiles remain pending. [Phase 7B status](docs/PHASE_7B.md)
+
+### Phase 7C AI execution
+
+Adds opt-in OpenAI text BYOK, scoped Ollama workers, attributed Assistant workflow spending and reviewed-storyboard attachments. Provider requests and local model execution require staging verification. [Phase 7C status](docs/PHASE_7C.md)

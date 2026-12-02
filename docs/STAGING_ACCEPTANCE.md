@@ -16,3 +16,11 @@ Run on a dedicated CreatorFlowAI V2 staging project with disposable identities, 
 2. Enable one test workspace policy and verify a bounded MP4 transfer larger than 8 MiB with the official Storage TUS endpoint. Pause after one chunk and resume after a page reload. Confirm the signed token is restricted to the allocated path. Confirm mismatched sizes, overwrite attempts, cross-tenant access and revoked membership cannot produce a verified version.
 3. Run the media worker and verify exact bytes, metadata, proxy duration, poster and audio peaks. Confirm the source remains inaccessible until validation. Exercise failed and cancelled object cleanup under the configured quota.
 4. Enable only a tested render profile, queue an approved fixture, interrupt its worker after claim and verify expired-lease recovery independently. Validate final artifact hash, playback, captions, package contents, queue states and approval linkage. Use realistic footage and measure host resources before opening additional profiles. Retain current publisher limits.
+
+## Phase 7C AI execution
+
+1. Verify the correct V2 staging project and run the [AI preflight](../supabase/tests/ai_execution_preflight.sql) before and after the reviewed migration. Check that browser roles cannot read worker tokens, job authorization records or wrapped credentials.
+2. Test separate tenant roles, wrong/expired worker credentials, worker revocation, changed model/credential revision, expired leases, and invalid output using approved synthetic fixtures.
+3. With separately approved live-test budgets, test one exact OpenAI BYOK prompt with a restricted account. Confirm no platform wallet movement and record only authoritative provider usage. In a configured local environment, verify installed Ollama model discovery, an outbound claim, a valid draft, and revoked worker behavior.
+4. Test simultaneous paid workflow reservations with independent database clients. Verify one cannot exceed the same approved ceiling, and that release and settlement use the existing ledger. Test exact storyboard attachment, wrong project, wrong checksum and revoked reviewer.
+5. Run a verified short-duration render and review in staging using independently authorized media. Keep unavailable providers, local tools and live publishing disabled.

@@ -1,3 +1,4 @@
+import {LocalWorkers} from '../ai/LocalWorkers'
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react'
 import {Link,useSearchParams} from 'react-router-dom'
 import type {SupabaseClient,User} from '@supabase/supabase-js'
@@ -7,7 +8,7 @@ import {Invitations,SpendLimits} from '../security/WorkspaceSecurity'
 import {formats} from '../studio/data'
 import {contentLanguages,noticeCategories,providerDirectory,settingsSnapshot,suggestModel,type Credential,type Model,type Snapshot} from './data'
 
-const sections=['Profile','Security','Appearance & language','Workspace','Team','AI providers','Models & routing','Integrations','Notifications','Privacy & storage'] as const
+const sections=['Profile','Security','Appearance & language','Workspace','Team','AI providers','Local AI','Models & routing','Integrations','Notifications','Privacy & storage'] as const
 const label=(name:string)=>name.replaceAll('_',' ')
 const displayDate=(value:string|null)=>value?new Date(value).toLocaleString():'No recorded verification'
 const zones=[...new Set(['UTC','Asia/Kolkata',...Intl.supportedValuesOf('timeZone')])]
@@ -266,8 +267,12 @@ function SettingsForm({data,user,client,workspace,brandId,appearance,apply,model
       {workspace&&data.role==='owner'&&<Invitations key={workspace} client={client} workspace={workspace} brands={data.brands??[]} />}
       <p className="text-sm text-muted">Workspace and brand roles are managed separately.</p>
     </Panel>}
+    {section==='Local AI'&&<Panel title="Local AI">
+      {workspace&&data.role==='owner'?<LocalWorkers key={workspace} client={client} workspace={workspace} />:
+        <p>Workspace owners manage local AI workers.</p>}
+    </Panel>}
     {section==='AI providers'&&<Panel title="AI providers and API keys">
-      <p>OpenAI and Replicate support read-only authentication checks when staging is configured. BYOK generation remains disabled. Provider accounts may incur charges for separately authorized external usage.</p>
+      <p>OpenAI and Replicate support read-only authentication checks when staging is configured. OpenAI text generation requires an enabled workspace policy and a verified model. Provider accounts may incur charges for separately authorized external usage.</p>
       <div className="grid gap-3 lg:grid-cols-2">{providerDirectory.map((entry)=><ProviderCard key={entry[0]} entry={entry}
         record={data.credentials?.find((row)=>row.provider===entry[0])} busy={busy} editable={editor&&Boolean(workspace)}
         action={(action,provider,revision,key)=>void run(()=>edge({workspace,action,provider,revision,key}),action==='verify'?'Connection check recorded. Review the status below.':'Credential settings updated.')} />)}</div>
@@ -281,7 +286,7 @@ function SettingsForm({data,user,client,workspace,brandId,appearance,apply,model
         <div><dt className="font-semibold">Razorpay</dt><dd>{data.integrations?.billingTest?'Test workspace enabled':'Test configuration required'} · <Link className="studio-link" to="/billing">Billing</Link></dd></div>
         <div><dt className="font-semibold">Private Supabase Storage</dt><dd>Workspace files · <Link className="studio-link" to="/media">Media Library</Link></dd></div>
         <div><dt className="font-semibold">Rendering worker</dt><dd>Health unavailable · <Link className="studio-link" to="/queue">Recorded jobs</Link></dd></div>
-        <div><dt className="font-semibold">Local AI</dt><dd>Ollama, ComfyUI and local worker registration are unavailable. No local endpoints are accepted.</dd></div>
+        <div><dt className="font-semibold">Local AI</dt><dd>Ollama text is available to staging workspaces with an enabled policy and a registered worker. ComfyUI is unavailable.</dd></div>
       </dl>
       {!!data.social?.length&&<ul className="divide-y divide-line">{data.social.map((account)=><li key={account.id} className="grid gap-1 py-2 text-sm">
         <strong>{account.display_name??account.platform} · {label(account.connection_state)}</strong>

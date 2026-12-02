@@ -26,3 +26,13 @@ it('rejects an unconfigured model before contacting the provider and rejects mal
   expect(fetcher).not.toHaveBeenCalled()
   expect((await adapter(input)).parse).toThrow('could not be validated')
 })
+
+it('records provider usage without claiming a financial cost', async()=>{
+ const fetcher=vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+  id:'resp_usage_1234',status:'completed',usage:{input_tokens:44,output_tokens:13},
+  output:[{type:'message',content:[{type:'output_text',text:'{"title":"Draft","body":"Text","sections":[]}'}]}],
+ }))
+ const result=await createAssistantAdapter('fixture','verified-model',fetcher)(input)
+ expect(result.usage).toEqual({input:44,output:13})
+ expect(result.parse().sections).toEqual([])
+})

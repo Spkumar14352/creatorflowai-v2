@@ -14,7 +14,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "check": "npm run lint && npm test && npm run build",
-    "db:check": "for suite in security publishing agents analytics billing settings admin media; do node supabase/tests/$suite.integration.mjs || exit 1; done",
+    "db:check": "for suite in security publishing agents analytics billing settings admin media ai; do node supabase/tests/$suite.integration.mjs || exit 1; done",
     "test:render": "node scripts/render-smoke.mjs"
   },
   "dependencies": {
