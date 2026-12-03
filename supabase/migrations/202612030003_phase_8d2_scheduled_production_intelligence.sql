@@ -1105,7 +1105,7 @@ begin
  then raise exception 'Schedule access required' using errcode='42501'; end if;
  return query select s.id,
   (select min((candidate.day+s.local_time) at time zone s.zone)
-   from (select (now() at time zone s.zone)::date+n as day from generate_series(0,7) n) candidate
+   from (select greatest(s.starts_on,(now() at time zone s.zone)::date)+n as day from generate_series(0,7) n) candidate
    where s.enabled and candidate.day between s.starts_on and coalesce(s.ends_on,'infinity'::date)
     and extract(isodow from candidate.day)=any(s.weekdays)
     and (candidate.day+s.local_time) at time zone s.zone>now()
