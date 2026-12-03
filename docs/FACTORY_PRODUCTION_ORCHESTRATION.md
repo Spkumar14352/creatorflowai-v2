@@ -27,3 +27,7 @@ Keep the Phase 7F marker and exact V2 staging origin configured. Use the existin
 ## Phase 8C.2 scene production
 
 See the [updated capability matrix](PHASE_8C2_COMPLETION.md) and the [staging setup and scene assembly walkthrough](FACTORY_MULTI_SCENE_ASSEMBLY.md).
+
+## Phase 8D.2
+
+See the [scheduled production capability matrix](PHASE_8D2_COMPLETION.md) and [staging workflow](SCHEDULED_PRODUCTION_WORKFLOWS.md). Hosted acceptance remains a separate gate.

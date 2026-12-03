@@ -11,3 +11,7 @@ The dashboard counts its loaded brand records. It is not a capacity or financial
 ## Phase 8C provider-free production
 
 See the [Phase 8C status](PHASE_8C_COMPLETION.md) and the [staging installation and workflow](FACTORY_PRODUCTION_ORCHESTRATION.md). The existing hosted release gates apply.
+
+## Phase 8D.2
+
+See the [scheduled production capability matrix](PHASE_8D2_COMPLETION.md) and [staging workflow](SCHEDULED_PRODUCTION_WORKFLOWS.md). Hosted acceptance remains a separate gate.

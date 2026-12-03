@@ -16,6 +16,11 @@ async function recordPlanningOccurrences() {
   const occurrences = await client.rpc('cfa_factory_record_due').abortSignal(AbortSignal.timeout(15000))
   if (occurrences.error || !Number.isInteger(occurrences.data)) throw new Error('Planning scan failed')
   console.log(JSON.stringify({ event: 'factory_occurrences_recorded', count: occurrences.data }))
+  if (process.env.CFA_ENABLE_FACTORY_COORDINATOR === 'true') {
+    const coordinated=await client.rpc('cfa_factory_coordinate_due').abortSignal(AbortSignal.timeout(15000))
+    if(coordinated.error||!Number.isInteger(coordinated.data)) throw new Error('Production coordination failed')
+    console.log(JSON.stringify({event:'factory_occurrences_checked',count:coordinated.data}))
+  }
 }
 
 try { await recordPlanningOccurrences() } catch {

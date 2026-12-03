@@ -106,3 +106,7 @@ Phase 7F prepares controlled staging access and records launch evidence. Private
 ## Phase 8
 
 [Phase 8](docs/PHASE_8.md) documents the Content Factory foundation, current module readiness and remaining staging acceptance.
+
+## Phase 8D.2
+
+See the [scheduled production capability matrix](docs/PHASE_8D2_COMPLETION.md) and [staging workflow](docs/SCHEDULED_PRODUCTION_WORKFLOWS.md). Hosted acceptance remains a separate gate.

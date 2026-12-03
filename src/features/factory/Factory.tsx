@@ -1,3 +1,4 @@
+import { Automation } from './Automation'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -277,6 +278,7 @@ export function Factory({ client, brandId, section, refreshProjects }: Props) {
       })}
     </ul>}
     {data && section === 'schedules' && <>
+      <Automation key={brandId} client={client} brand={brandId} series={data.series} schedules={data.schedules} />
       <p>New schedules start disabled. Planning requires an approved staging workspace and a running worker. A schedule never authorizes generation, spending or publishing.</p>
       <form className="studio-panel grid gap-3" onSubmit={submit}><h2>Configure recurrence</h2>
         <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
