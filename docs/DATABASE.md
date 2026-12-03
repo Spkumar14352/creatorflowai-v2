@@ -46,3 +46,7 @@ Use the read-only [production preflight](../supabase/tests/production_preflight.
 ## Phase 8
 
 Run the [Phase 8 preflight](../supabase/tests/content_factory_preflight.sql) before manually applying the new incremental migration. The [Phase 8 guide](PHASE_8.md) explains the installation order.
+
+## Phase 8C provider-free production
+
+See the [Phase 8C status](PHASE_8C_COMPLETION.md) and the [staging installation and workflow](FACTORY_PRODUCTION_ORCHESTRATION.md). The existing hosted release gates apply.

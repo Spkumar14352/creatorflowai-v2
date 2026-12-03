@@ -42,7 +42,9 @@ with markers(phase,area,relation_name,rpc_name) as (values
  ('7E','Worker scheduler','public.worker_scheduler_slots','public.cfa_scheduler_acquire(text,uuid)'),
  ('7E','Extended render registration','public.render_execution','public.cfa_extended_render_ingest(uuid,uuid,bigint,text,boolean)'),
  ('7F','Release controls','public.release_controls','public.cfa_release_identity()'),
- ('7F','Beta tester eligibility','public.release_beta_testers','public.cfa_release_pre_request()')
+ ('7F','Beta tester eligibility','public.release_beta_testers','public.cfa_release_pre_request()'),
+ ('8C','Factory production plans','public.factory_production_plans','public.cfa_factory_queue_production(uuid,uuid,text,boolean)'),
+ ('8C','Factory production reviews','public.factory_production_reviews','public.cfa_factory_review_production(uuid,uuid,text,text)')
 ), resolved as (
  select *,to_regclass(relation_name) as relation_oid,to_regprocedure(rpc_name) as routine_oid from markers
 )

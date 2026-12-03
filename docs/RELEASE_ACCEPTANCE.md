@@ -19,3 +19,7 @@ Use the [Phase 7F release gates](PHASE_7F.md) and [hosted evidence](HOSTED_ACCEP
 ## Phase 8
 
 [Phase 8](PHASE_8.md) inherits the Phase 7F gates. Verify hosted authentication, isolation, production workflow, and scheduler safety on staging before release review.
+
+## Phase 8C provider-free production
+
+See the [Phase 8C status](PHASE_8C_COMPLETION.md) and the [staging installation and workflow](FACTORY_PRODUCTION_ORCHESTRATION.md). The existing hosted release gates apply.

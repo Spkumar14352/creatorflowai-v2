@@ -24,3 +24,7 @@ Hosted worker start/status require `CFA_RELEASE_ENV`, `CFA_EXPECTED_SUPABASE_ORI
 ## Phase 8
 
 The optional [factory lane](FACTORY_SCHEDULER.md) records planning occurrences only and requires explicit staging and workspace authorization.
+
+## Phase 8C provider-free production
+
+See the [Phase 8C status](PHASE_8C_COMPLETION.md) and the [staging installation and workflow](FACTORY_PRODUCTION_ORCHESTRATION.md). The existing hosted release gates apply.

@@ -27,3 +27,7 @@ P0 gates private beta. P1 gates a selected capability or commercial operation. P
 ## Phase 7F
 
 The [capability register](release-capabilities.json) records local implementation, evidence pointers, outstanding dependencies and approved availability. [Hosted evidence](HOSTED_ACCEPTANCE_EVIDENCE.md) controls the release review.
+
+## Phase 8C provider-free production
+
+See the [Phase 8C status](PHASE_8C_COMPLETION.md) and the [staging installation and workflow](FACTORY_PRODUCTION_ORCHESTRATION.md). The existing hosted release gates apply.

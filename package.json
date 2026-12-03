@@ -22,6 +22,7 @@
     "benchmark:render": "node scripts/render-benchmark.mjs",
     "test:browser": "node scripts/browser-smoke.mjs",
     "test:workers": "node --test scripts/worker-config.smoke.mjs scripts/release-environment.smoke.mjs",
+    "test:factory-production": "node supabase/tests/episode-production.integration.mjs",
     "test:hosted": "node scripts/hosted-acceptance.mjs"
   },
   "dependencies": {

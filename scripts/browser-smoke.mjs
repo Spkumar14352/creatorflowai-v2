@@ -79,6 +79,19 @@ try {
    if(endpoint==='factory_series_versions')return reply(series)
    if(endpoint==='factory_vault')return reply(vault.map((row)=>({id:row.vault_id,revision:row.revision})))
    if(endpoint==='factory_vault_versions')return reply(vault)
+   if(endpoint==='factory_episodes')return reply([{id:'episode',topic_id:'topic',project_id:'project',series_revision:1,target_seconds:45,planned_date:null}])
+   if(endpoint==='factory_topics')return reply([{id:'topic',title:'Telugu test episode',state:'approved',series_id:'series',format:'short'}])
+   if(endpoint==='cfa_factory_production_status')return reply({enabled:true,plans:[{
+    id:'plan',revision:1,plan_hash:'a'.repeat(64),decision:null,status:null,stage:null,
+    plan:{script:'తెలుగు fixture script',profile:'portrait-720',durationMs:45000,timeline:[]},
+   }]})
+   if(endpoint==='cfa_factory_review_production'){
+    const payload=route.request().postDataJSON()
+    assert.equal(payload.p_hash,'a'.repeat(64))
+    assert.equal(payload.p_decision,'approved')
+    return reply(null)
+   }
+
    if(endpoint==='cfa_factory_save_series'){
     const body=route.request().postDataJSON()
     assert.equal(body.p_brand,'brand')
@@ -165,6 +178,13 @@ try {
   await page.getByText('Official public guide',{exact:true}).waitFor()
   await accessibility('virtual vault')
   if(assetDir)await page.screenshot({path:assetDir+'/factory-vault-'+viewport.width+'.png',fullPage:true})
+  await page.goto(base+'/content-factory/pipeline')
+  await page.getByRole('heading',{name:'Production Pipeline'}).waitFor()
+  await page.getByText('Revision 1 · Waiting for review',{exact:true}).click()
+  await page.getByRole('button',{name:'Approve exact plan'}).click()
+  await page.getByRole('status').filter({hasText:'Exact plan approved.'}).waitFor()
+  await accessibility('episode production')
+  if(assetDir)await page.screenshot({path:assetDir+'/factory-production-'+viewport.width+'.png',fullPage:true})
   await page.goto(base+'/projects/project/timeline')
   await page.getByRole('heading',{name:'Timeline Editor'}).waitFor()
   await page.goto(base+'/billing')
@@ -175,7 +195,7 @@ try {
   assert.deepEqual(errors,[])
   await page.close()
  }
- console.log('Browser fixture passed at desktop and mobile sizes. Axe reported zero configured-rule violations on sign-in, projects, Series Manager and Virtual Vault.')
+ console.log('Browser fixture passed at desktop and mobile sizes. Axe reported zero configured-rule violations on sign-in, projects, Series Manager, Virtual Vault and episode production.')
 } finally {
  await browser?.close()
  dev.kill()
