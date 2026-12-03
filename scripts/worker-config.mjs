@@ -11,6 +11,7 @@ export const lanes={
   publishing:{file:'publishing',commands:[['poll'],['claim']],env:google,flag:'CFA_ENABLE_YOUTUBE_WORKER',interval:60000},
   analytics:{file:'analytics',commands:[['recover'],['claim']],env:google,flag:'CFA_ENABLE_YOUTUBE_ANALYTICS',interval:60000},
   billing:{file:'billing',commands:[['recover'],['claim']],env:billing,flag:'CFA_ENABLE_BILLING',interval:45000},
+  factory:{file:'factory',commands:[[]],env:['CFA_RELEASE_ENV','CFA_EXPECTED_SUPABASE_ORIGIN'],flag:'CFA_ENABLE_FACTORY_SCHEDULER',interval:60000},
   operations:{file:'operations',commands:[['scan']],env:['CFA_OPERATIONS_WORKER_ID','CFA_OPERATIONS_WORKER_TOKEN'],flag:'CFA_ENABLE_OPERATIONS',interval:90000},
 }
 export function workerConfiguration(env) {
@@ -20,6 +21,7 @@ export function workerConfiguration(env) {
     const lane=lanes[name]
     const missing=[...connection,...lane.env].filter((key)=>!env[key])
     if(lane.flag&&env[lane.flag]!=='true')missing.push(lane.flag)
+    if(name==='factory'&&env.CFA_RELEASE_ENV!=='staging')missing.push('Staging release environment')
     if(name==='billing'&&(env.CFA_BILLING_MODE!=='test'||!env.RAZORPAY_KEY_ID?.startsWith('rzp_test_')))missing.push('CFA_BILLING_MODE')
     if(name==='publishing'&&env.CFA_YOUTUBE_ALLOW_NONPRIVATE==='true')missing.push('Private-only publishing policy')
     if(name==='byok'&&!Object.keys(env).some((key)=>/^CFA_BYOK_VAULT_KEY_V\d+$/.test(key)&&env[key]))missing.push('CFA_BYOK_VAULT_KEY_V<n>')

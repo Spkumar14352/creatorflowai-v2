@@ -40,3 +40,7 @@ Run the production and readiness preflights in V2 staging. Verify the scheduler'
 ## Phase 7F
 
 Install [private beta controls](PRIVATE_BETA_SETUP.md) only in V2 staging and record the provider-free topic-to-export result in [hosted evidence](HOSTED_ACCEPTANCE_EVIDENCE.md).
+
+## Phase 8
+
+Use the [AI Shortcut Telugu procedure](AI_SHORTCUT_TELUGU_TEMPLATE.md) for the operator-run provider-free walkthrough, then verify [scheduler configuration](FACTORY_SCHEDULER.md) separately.

@@ -42,3 +42,7 @@ Phase 7E adds `202612020005_phase_7_production_readiness.sql` after Phase 7D. Se
 ## Phase 7F
 
 Use the read-only [production preflight](../supabase/tests/production_preflight.sql) to locate missing migrations before applying the incremental Phase 7F migration. Follow the [manual staging sequence](PRIVATE_BETA_SETUP.md) and repeat the [release preflight](../supabase/tests/release_preflight.sql).
+
+## Phase 8
+
+Run the [Phase 8 preflight](../supabase/tests/content_factory_preflight.sql) before manually applying the new incremental migration. The [Phase 8 guide](PHASE_8.md) explains the installation order.

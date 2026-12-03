@@ -17,3 +17,11 @@ test('provider work requires explicit flags and safely reports missing setting n
  assert.ok(lanes[1].missing.includes('CFA_ENABLE_AGENT_WORKER'))
  assert.ok(!JSON.stringify(lanes).includes(env.SUPABASE_SERVICE_ROLE_KEY))
 })
+
+test('factory scheduling requires staging and an explicit operator flag', () => {
+  const base={CFA_WORKER_LANES:'factory',SUPABASE_URL:'https://abcdefghijklmnopqrst.supabase.co',
+    CFA_EXPECTED_SUPABASE_ORIGIN:'https://abcdefghijklmnopqrst.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'fixture'}
+  assert.ok(workerConfiguration(base)[0].missing.includes('CFA_ENABLE_FACTORY_SCHEDULER'))
+  assert.ok(workerConfiguration({...base,CFA_ENABLE_FACTORY_SCHEDULER:'true',CFA_RELEASE_ENV:'production'})[0].missing.length)
+  assert.deepEqual(workerConfiguration({...base,CFA_ENABLE_FACTORY_SCHEDULER:'true',CFA_RELEASE_ENV:'staging'})[0].missing,[])
+})

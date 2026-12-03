@@ -37,7 +37,7 @@ function race(sql) {
 const results=[]
 try {
  docker(['run','-d','--name',box,'--network','none','-e','POSTGRES_HOST_AUTH_METHOD=trust',image])
- docker(['exec',box,'sh','-c','for i in $(seq 1 40); do pg_isready -U postgres && exit 0; sleep 1; done; exit 1'])
+ docker(['exec',box,'sh','-c','for i in $(seq 1 40); do pg_isready -h 127.0.0.1 -U postgres && exit 0; sleep 1; done; exit 1'])
  psql("create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create schema storage; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,created_at timestamptz default now(),banned_until timestamptz); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; create table storage.buckets(id text primary key,name text,public boolean);")
  for(const file of readdirSync('supabase/migrations').filter((name)=>name.endsWith('.sql')).sort())psql(readFileSync('supabase/migrations/'+file,'utf8'))
  const preflight=psql(readFileSync('supabase/tests/production_preflight.sql','utf8'))
@@ -54,6 +54,15 @@ try {
  assert.match(betaProjects.find((row)=>row.code!==0).err,/Private beta project limit reached/)
  psql("update release_controls set mode='disabled';")
  results.push('concurrent beta project limit')
+ const factorySeries=tail(psql(identity(owner)+" select cfa_factory_save_series('"+brand+"',null,null,'Fixture series','te',45,480,'{}');"))
+ const factoryTopic=tail(psql(identity(owner)+" select cfa_factory_topic('"+brand+"','"+factorySeries+"','Fixture topic','short','Synthetic',null);"))
+ psql(identity(owner)+" select cfa_factory_review('"+brand+"','"+factoryTopic+"','approved');")
+ const createEpisode=()=>identity(owner)+" select cfa_factory_episode('"+brand+"','"+factoryTopic+"',null)"
+ const episodes=await Promise.all([race(createEpisode()),race(createEpisode())])
+ assert.ok(episodes.every((row)=>row.code===0 && row.out))
+ assert.equal(episodes[0].out,episodes[1].out)
+ assert.equal(psql("select count(*) from factory_episodes where topic_id='"+factoryTopic+"';"),'1')
+ results.push('concurrent factory episode idempotency')
  const wallet=psql("select id from credit_accounts where workspace_id='"+workspace+"';")
  const conversation=randomUUID()
  const model=randomUUID()

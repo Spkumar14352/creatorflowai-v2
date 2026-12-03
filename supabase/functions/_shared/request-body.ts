@@ -1,4 +1,4 @@
-export async function readBody(request:Request,limit=65536) {
+export async function readBody(request:Pick<Request,'body'|'headers'>,limit=65536) {
   if(Number(request.headers.get('content-length'))>limit)throw new Error('Request too large')
   const stream=request.body?.getReader()
   if(!stream)throw new Error('Request body required')

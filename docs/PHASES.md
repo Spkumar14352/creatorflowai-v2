@@ -46,3 +46,7 @@ Phase 7E adds operator worker supervision, real PostgreSQL race and restore dril
 ## Phase 7F
 
 Phase 7F adds staging controls and acceptance tooling. All release decisions remain blocked pending hosted evidence and owner approval. See [Phase 7F](PHASE_7F.md).
+
+## Phase 8
+
+[Phase 8](PHASE_8.md) adds versioned production series, Vault sources, editorial topics, approved episode projects and staging planning occurrences.
