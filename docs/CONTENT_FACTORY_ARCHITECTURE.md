@@ -7,3 +7,7 @@ An editor adds a topic manually or pins an exact Vault revision. The current top
 Episode creation locks the approved topic and returns the existing episode when retried. It creates a project through `cfa_write_project`, which preserves existing project authorization, tenant isolation and project quotas. The episode pins the series revision and derives the target from the chosen short or long format. When the topic has Vault evidence, the episode creates a project Research Studio revision using the exact pinned citation. A user can prepare an idempotent zero-credit workflow draft through the existing Agent Manager backend. The existing storyboard and export tables supply the observed pipeline statuses. Detailed individual artifact links and exact-version approvals continue to live in the existing production services.
 
 The dashboard counts its loaded brand records. It is not a capacity or financial ledger. Existing wallets, reservations, spending controls, provider gates and exact approvals remain the authoritative routes to authorized work.
+
+## Phase 8C provider-free production
+
+See the [Phase 8C status](PHASE_8C_COMPLETION.md) and the [staging installation and workflow](FACTORY_PRODUCTION_ORCHESTRATION.md). The existing hosted release gates apply.

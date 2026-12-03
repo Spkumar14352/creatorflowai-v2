@@ -20,3 +20,7 @@ The Phase 7F baseline `0d6e53a2beb5a1e6b4bd97979c1e3d8ffd76bffe` passed after re
 Local Chromium exercised the Series Manager starter and Vault saving on desktop and mobile with synthetic API responses. The PostgreSQL fixture verified approved episode creation, version and evidence pinning, original project quota enforcement, duplicate protection, tenant isolation, a zero-credit workflow draft, disabled schedule behavior, replay protection and beta revocation. The local media fixture verified a 30-second 720×1280, 25 FPS Telugu-subtitled MP4 with SHA-256 `86c05e41c18ebdec72ee4f938347a36503f69e7ed15513e69fb97f0b2659127f`.
 
 Hosted verification is pending. The local attempt to access the public GitHub API could not resolve its hostname. No production deployment, hosted SQL, payments or external publishing was performed.
+
+## Phase 8C provider-free production
+
+See the [Phase 8C status](PHASE_8C_COMPLETION.md) and the [staging installation and workflow](FACTORY_PRODUCTION_ORCHESTRATION.md). The existing hosted release gates apply.

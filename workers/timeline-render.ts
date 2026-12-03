@@ -4,14 +4,14 @@ import { copyFile, mkdtemp, rm, statfs } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { uploadLimit } from '../supabase/functions/media-upload/handler.ts'
-import { mixTimeline } from './mix.ts'
+import { mixTimeline, probeMedia } from './mix.ts'
 import { cachePrivateMedia, inspectFile } from './media-stream.ts'
 import { createHash } from 'node:crypto'
 import { renderFormat } from '../src/features/production/renderProfiles.ts'
 
 type Plan = { brand: string; project: string; timeline: string; profile: string; fps: number; master: string; clips: Clip[];
   sources: {id: string; checksum: string; size: number; mime: string}[] }
-type Claim = { exportId: string; lease: string; plan: Plan; planHash: string; canonicalPlan: string }
+type Claim = { exportId: string; lease: string; plan: Plan; planHash: string; canonicalPlan: string; factoryDurationMs?: number | null }
 const enabledProfiles=(process.env.CFA_RENDER_PROFILES??'').split(',').filter((value)=>value&&(value!=='landscape-1080-5m'||process.env.CFA_ENABLE_EXTENDED_RENDER==='true'))
 for (const profile of enabledProfiles) renderFormat(profile,24)
 import { tracks, type Clip } from '../src/features/production/timeline.ts'
@@ -126,6 +126,12 @@ async function render(exportId: string, claim?: Claim) {
     if(leaseLost)throw new Error('Extended render lease unavailable')
     if(claim)await update(claim,'rendering')
     await mixTimeline(cwd, clips, sources, claim?.plan.profile, claim?.plan.fps)
+    if (claim?.factoryDurationMs != null) {
+      const probe = await probeMedia('output.mp4',cwd)
+      const duration = Number(probe.format.duration)
+      if (!Number.isFinite(duration) || Math.abs(duration * 1000 - claim.factoryDurationMs) > 200)
+        throw new Error('Factory render does not match approved duration')
+    }
     const output = await inspectFile(join(cwd,'output.mp4'),outputLimit)
     if(leaseLost)throw new Error('Extended render lease unavailable')
     if (output.mime !== 'video/mp4') throw new Error('Rendered artifact failed validation')

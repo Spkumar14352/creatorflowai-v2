@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { EpisodeProduction } from './EpisodeProduction'
 import { getFactory, relatedTopics, sourceKey, type SeriesVersion, type VaultRevision } from './data'
 
 type Section = 'overview' | 'series' | 'vault' | 'topics' | 'pipeline' | 'schedules'
@@ -271,6 +272,7 @@ export function Factory({ client, brandId, section, refreshProjects }: Props) {
             <Link to={'/assistant?project='+episode.project_id+(episode.research_id ? '&research='+episode.research_id : '')}>Script Assistant</Link>
             <Link to={'/agents?project='+episode.project_id}>Agents</Link><Link to="/approvals">Approval Center</Link>
           </nav>
+          <EpisodeProduction client={client} brand={brandId} episode={episode.id} project={episode.project_id} />
         </li>
       })}
     </ul>}

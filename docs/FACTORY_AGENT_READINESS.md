@@ -10,3 +10,7 @@
 | Analytics | Existing scoped Analytics. Automated analytics feedback into the Factory has no implementation in this branch. |
 
 See the existing [40-role registry](../src/features/agents/registry.ts) for individual role definitions and [workflow architecture](AGENT_PRODUCTION_WORKFLOWS.md) for the implemented task subset.
+
+## Phase 8C provider-free production
+
+See the [Phase 8C status](PHASE_8C_COMPLETION.md) and the [staging installation and workflow](FACTORY_PRODUCTION_ORCHESTRATION.md). The existing hosted release gates apply.

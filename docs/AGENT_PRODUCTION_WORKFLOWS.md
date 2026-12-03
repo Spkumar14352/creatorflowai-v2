@@ -50,3 +50,7 @@ For a manual short-video handoff, approve the exact workflow and prepare the res
 | System Monitoring | implemented | Summarize the status of dependencies in the current workflow. |
 | Issue Triage | implemented | Prepare an operator checklist for workflow issues using scoped evidence. |
 | Developer and Maintenance | unavailable | Catalog maintenance recommendations for a human operator. No repository or deployment permissions. |
+
+## Phase 8C provider-free production
+
+See the [Phase 8C status](PHASE_8C_COMPLETION.md) and the [staging installation and workflow](FACTORY_PRODUCTION_ORCHESTRATION.md). The existing hosted release gates apply.
