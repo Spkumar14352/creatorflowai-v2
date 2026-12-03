@@ -1,0 +1,5 @@
+# Video Repurposing
+
+Open **Repurposing**, select an existing project, and add verified brand MP4 clips. Review the private source preview and enter source offsets and durations in milliseconds. Plans can use up to eleven clips and are independent across output framing and aspect ratios. Choose fit and pad or deterministic center crop. Portrait, landscape and square use existing 720p profiles. Supply an exact-duration verified WAV for an audible variant or select silent output. Original audio is not copied into the new master.
+
+The saved plan pins source UUIDs and checksums. A reviewer must approve its exact hash before queue submission. The existing renderer validates actual stream duration and source ranges, uses private source downloads, assembles the timeline and registers the final MP4. Review the verified output in Approval Center. Scope is at most 90 seconds, 24 FPS, 23 composition clips, 8 MiB per input, and 64 MiB aggregate inputs. The worker rejects source ranges that exceed a real video or narration duration. Original media is preserved.

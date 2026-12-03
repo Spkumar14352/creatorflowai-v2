@@ -4,12 +4,12 @@ import { copyFile, mkdtemp, rm, statfs } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { uploadLimit } from '../supabase/functions/media-upload/handler.ts'
-import { composeFactoryScenes, mixTimeline, probeMedia } from './mix.ts'
+import { composeFactoryScenes, mediaDuration, mixTimeline, probeMedia } from './mix.ts'
 import { cachePrivateMedia, inspectFile } from './media-stream.ts'
 import { createHash } from 'node:crypto'
 import { renderFormat } from '../src/features/production/renderProfiles.ts'
 
-type Plan = { brand: string; project: string; timeline: string; profile: string; fps: number; master: string | null; sceneDurationMs?: number; clips: Clip[];
+type Plan = { brand: string; project: string; timeline: string; profile: string; fps: number; master: string | null; sceneDurationMs?: number; studioVariant?: string; studioFit?: 'fit' | 'crop'; variantDurationMs?: number; clips: Clip[];
   sources: {id: string; checksum: string; size: number; mime: string}[] }
 type Claim = { exportId: string; lease: string; plan: Plan; planHash: string; canonicalPlan: string; factoryDurationMs?: number | null }
 const enabledProfiles=(process.env.CFA_RENDER_PROFILES??'').split(',').filter((value)=>value&&(value!=='landscape-1080-5m'||process.env.CFA_ENABLE_EXTENDED_RENDER==='true'))
@@ -133,6 +133,13 @@ async function render(exportId: string, claim?: Claim) {
       await copyFile(font ?? required('CFA_RENDER_FONT'), join(cwd, 'render-font.ttf'))
     }
     if(leaseLost)throw new Error('Extended render lease unavailable')
+    if (claim?.plan.studioVariant && claim.plan.variantDurationMs != null) {
+      for (const clip of clips.filter((item)=>item.track==='dialogue')) {
+        const sound=sources.get(clip.assetVersionId??'')
+        if (!sound || Math.abs(await mediaDuration(sound.file,cwd)*1000-claim.plan.variantDurationMs)>120)
+          throw new Error('Replacement narration duration does not match the exact variant')
+      }
+    }
     if(claim)await update(claim,'rendering')
     if (claim && sceneDuration!=null) {
       const derivatives={raw_master:factoryArtifactId(exportId,'raw_master'),thumbnail:factoryArtifactId(exportId,'thumbnail')}
@@ -150,7 +157,7 @@ async function render(exportId: string, claim?: Claim) {
           mime:existingMaster.mime_type,checksum:existingMaster.checksum,bytes:existingMaster.size_bytes,
         })
       }
-      await composeFactoryScenes(cwd,clips,sources,claim.plan.profile,claim.plan.fps,sceneDuration,Boolean(existingMaster))
+      await composeFactoryScenes(cwd,clips,sources,claim.plan.profile,claim.plan.fps,sceneDuration,Boolean(existingMaster),claim.plan.studioFit)
       for (const [kind,file,mime] of [['raw_master','master.mp4','video/mp4'],['thumbnail','thumbnail.jpg','image/jpeg']] as const) {
         const versionId=derivatives[kind]
         if (existingArtifacts.some((item)=>item.id===versionId)) {
@@ -173,7 +180,7 @@ async function render(exportId: string, claim?: Claim) {
         }
         await rpc('cfa_factory_register_render_artifact',{p_export:exportId,p_lease:claim.lease,p_kind:kind,p_version:versionId})
       }
-    } else await mixTimeline(cwd, clips, sources, claim?.plan.profile, claim?.plan.fps)
+    } else await mixTimeline(cwd, clips, sources, claim?.plan.profile, claim?.plan.fps,'production',undefined,claim?.plan.studioFit)
     if (claim?.factoryDurationMs != null) {
       const probe = await probeMedia('output.mp4',cwd)
       const duration = Number(probe.format.duration)

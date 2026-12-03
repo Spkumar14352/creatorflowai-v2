@@ -34,7 +34,7 @@ try {
  }
  assert.ok(available,'Fixture frontend must start')
  browser=await chromium.launch(process.env.CFA_CHROMIUM?{executablePath:process.env.CFA_CHROMIUM}:{})
- for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+ for(const viewport of [{width:1440,height:900},{width:820,height:1024},{width:390,height:844}]){
   const page=await browser.newPage({viewport,reducedMotion:'reduce'})
   page.setDefaultTimeout(8000)
   const user={id:'11111111-1111-4111-8111-111111111111',aud:'authenticated',role:'authenticated',email:'fixture@example.test',
@@ -89,6 +89,22 @@ try {
    }
    if(endpoint==='factory_episodes')return reply([{id:'episode',topic_id:'topic',project_id:'project',series_revision:1,target_seconds:45,planned_date:null}])
    if(endpoint==='factory_topics')return reply([{id:'topic',title:'Telugu test episode',state:'approved',series_id:'series',format:'short'}])
+   if(endpoint==='cfa_studio_status')return reply({enabled:true,variants:[]})
+   if(endpoint==='fixture-image.png')return route.fulfill({status:200,contentType:'image/png',
+     body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64')})
+   if(endpoint==='media-download')return reply({url:'https://example.supabase.co/fixture-image.png'})
+   if(endpoint==='studio_drafts'&&url.searchParams.get('studio')==='eq.carousel')return reply([{
+    id:'campaign-carousel',version_no:1,brand_version_id:null,configuration:{title:'Synthetic product campaign',preset:'square',
+     slides:[{id:'slide-1',headline:'Test product',body:'Synthetic description',imageId:''},
+      {id:'slide-2',headline:'Product details',body:'Synthetic description',imageId:''}]},
+   }])
+   if(endpoint==='studio_product_revisions'||endpoint==='studio_transcript_revisions')return reply([])
+   if(endpoint==='cfa_studio_prepare_variant'){
+    const body=route.request().postDataJSON()
+    assert.equal(body.p_kind,'repurpose')
+    assert.equal(body.p_duration,15000)
+    return reply('variant')
+   }
    if(endpoint==='cfa_factory_production_status')return reply({enabled:true,plans:[{
     id:'plan',revision:1,plan_hash:'a'.repeat(64),decision:null,status:null,stage:null,
     plan:{script:'తెలుగు fixture script',profile:'portrait-720',durationMs:45000,timeline:[]},
@@ -129,6 +145,7 @@ try {
    if(endpoint==='asset_versions'&&url.searchParams.has('mime_type'))return reply([
     {id:'scene-image',mime_type:'image/png',version_no:1,media_assets:{name:'First scene'}},
     {id:'audio-wave',mime_type:'audio/wav',version_no:1,media_assets:{name:'Narration track'}},
+    {id:'clip-video',asset_id:'clip-asset',mime_type:'video/mp4',version_no:1,media_assets:{name:'Verified clip'}},
    ])
    if(endpoint==='asset_versions'||endpoint==='timeline_versions')return reply([])
    if(endpoint==='cfa_billing_overview')return reply({balance:{available:0,reserved:0},configured:false,catalog:[],
@@ -222,6 +239,35 @@ try {
   await page.getByRole('status').filter({hasText:'Production plan saved for review.'}).waitFor()
   await accessibility('episode production')
   if(assetDir)await page.screenshot({path:assetDir+'/factory-production-'+viewport.width+'.png',fullPage:true})
+  await page.goto(base+'/repurpose')
+  await page.getByRole('heading',{name:'Video Repurposing'}).waitFor()
+  await page.locator('select').filter({has:page.getByRole('option',{name:'Choose an existing project'})}).selectOption('project')
+  await page.getByLabel('Variant title').fill('Repurpose fixture')
+  await page.getByLabel('Verified clip source').selectOption('clip-video')
+  await page.getByLabel('I have permission',{exact:false}).check()
+  await page.getByRole('button',{name:'Save plan for review'}).click()
+  await page.getByRole('status').filter({hasText:'Variant saved for exact review.'}).waitFor()
+  if(assetDir)await page.screenshot({path:assetDir+'/repurpose-'+viewport.width+'.png',fullPage:true})
+  await page.goto(base+'/dubbing')
+  await page.getByRole('heading',{name:'Multilingual Dubbing'}).waitFor()
+  await page.locator('select').filter({has:page.getByRole('option',{name:'Choose an existing project'})}).selectOption('project')
+  await page.getByRole('heading',{name:'Save original or translated transcript'}).waitFor()
+  if(assetDir)await page.screenshot({path:assetDir+'/dubbing-'+viewport.width+'.png',fullPage:true})
+  await page.goto(base+'/products')
+  await page.getByRole('heading',{name:'Product Catalog'}).waitFor()
+  await page.getByLabel('SKU',{exact:true}).fill('LOCAL-9')
+  await page.getByLabel('Product name').fill('Test product')
+  await page.getByLabel('Product description').fill('Synthetic description')
+  await page.getByRole('button',{name:'Preview product'}).click()
+  await page.getByRole('heading',{name:'Review 1 product records'}).waitFor()
+  if(assetDir)await page.screenshot({path:assetDir+'/products-'+viewport.width+'.png',fullPage:true})
+  await page.goto(base+'/projects/project/creative/carousel?version=campaign-carousel')
+  await page.getByRole('heading',{name:'Carousel Studio'}).waitFor()
+  const artwork=page.waitForEvent('download')
+  await page.getByRole('button',{name:'Download ZIP'}).click()
+  const carousel=await artwork
+  assert.match(carousel.suggestedFilename(),/\.zip$/)
+  if(assetDir)await carousel.saveAs(assetDir+'/carousel-browser-'+viewport.width+'.zip')
   await page.goto(base+'/projects/project/timeline')
   await page.getByRole('heading',{name:'Timeline Editor'}).waitFor()
   await page.goto(base+'/billing')
@@ -232,7 +278,7 @@ try {
   assert.deepEqual(errors,[])
   await page.close()
  }
- console.log('Browser fixture passed at desktop and mobile sizes. Axe reported zero configured-rule violations on sign-in, projects, Series Manager, Virtual Vault and episode production.')
+ console.log('Browser fixture passed at desktop, tablet and mobile sizes. Axe reported zero configured-rule violations on sign-in, projects, Series Manager, Virtual Vault and episode production.')
 } finally {
  await browser?.close()
  dev.kill()
