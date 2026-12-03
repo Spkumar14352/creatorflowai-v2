@@ -31,9 +31,9 @@ export async function validateImage(file: string, cwd: string) {
 }
 
 export async function mixTimeline(cwd: string, clips: Clip[], sources: Map<string, Source>,
-  profile = 'landscape-720', frameRate = 24, mode: 'production' | 'local-benchmark' = 'production', sceneDurationMs?: number) {
+  profile = 'landscape-720', frameRate = 24, mode: 'production' | 'local-benchmark' = 'production', sceneDurationMs?: number, framing: 'fit' | 'crop' = 'fit') {
   const {width,height,fps}=renderFormat(profile,frameRate)
-  const geometry=`scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${fps}`
+  const geometry=framing==='crop' ? 'scale='+width+':'+height+':force_original_aspect_ratio=increase,crop='+width+':'+height+',setsar=1,fps='+fps : `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${fps}`
   const fromScenes = sceneDurationMs !== undefined
   const duration = fromScenes ? sceneDurationMs / 1000 : await mediaDuration('master.mp4', cwd)
   if (fromScenes) {
@@ -148,14 +148,14 @@ export async function verifyDecodable(file:string,cwd:string) {
 }
 
 export async function composeFactoryScenes(cwd: string, clips: Clip[], sources: Map<string, Source>,
-  profile: string, fps: number, durationMs: number, reuseVerifiedMaster = false) {
+  profile: string, fps: number, durationMs: number, reuseVerifiedMaster = false, framing: 'fit' | 'crop' = 'fit') {
   const visuals=clips.filter((clip)=>clip.track==='video')
   // Match the approved frame grid before claiming exact slide boundaries.
   if (visuals.some((clip)=>Math.abs(Math.round(clip.startMs*fps/1000)*1000/fps-clip.startMs)>1
     || Math.abs(Math.round(clip.durationMs*fps/1000)*1000/fps-clip.durationMs)>1))
     throw new Error('Factory scene timing must align to the approved frame rate')
   if (!reuseVerifiedMaster) {
-    await mixTimeline(cwd,visuals,sources,profile,fps,'production',durationMs)
+    await mixTimeline(cwd,visuals,sources,profile,fps,'production',durationMs,framing)
     await rename(cwd+'/output.mp4',cwd+'/master.mp4')
   }
   await command('ffmpeg',['-hide_banner','-loglevel','error','-y','-nostdin','-protocol_whitelist','file,pipe',

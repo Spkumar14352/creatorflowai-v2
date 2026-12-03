@@ -50,3 +50,7 @@ Phase 7F adds staging controls and acceptance tooling. All release decisions rem
 ## Phase 8
 
 [Phase 8](PHASE_8.md) adds versioned production series, Vault sources, editorial topics, approved episode projects and staging planning occurrences.
+
+## Phase 9
+
+See the [Phase 9 capability matrix](PHASE_9.md) and the [staging workflow](CAMPAIGN_WORKFLOWS.md). Hosted release gates remain in force.

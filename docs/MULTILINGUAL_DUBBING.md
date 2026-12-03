@@ -1,0 +1,5 @@
+# Multilingual Dubbing
+
+Choose a project and verified visual master. Save an original transcript, then save each manual translation against that exact original. The new variant references a specific translation, master, language, optional reviewed subtitle cues, and verified WAV narration. The plan reviewer confirms licensing, narration consent, wording, timing and the exact media versions. The worker checks replacement WAV duration and verifies the rendered duration, geometry, audio stream and checksum.
+
+English, Telugu, Hindi and Tamil language codes are supported. Configure fonts through the existing worker variables. Import SRT or WebVTT cues with nonoverlapping times and save a new plan for edits. Variants burn the selected cues and offer SRT and WebVTT downloads. Each language output needs its own final Approval Center review. To keep background audio, supply an authorized resolved mix in the WAV. The path replaces the original audio and does not split voices, imitate voices or align lips.

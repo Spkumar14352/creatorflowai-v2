@@ -1,3 +1,4 @@
+import { VariantStudios } from '../variants/VariantStudios'
 import { Factory } from '../factory/Factory'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
@@ -223,6 +224,10 @@ function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand
     <Route path="/content-factory/topics" element={<Factory key={brand.id+"topics"} client={client} brandId={brand.id} section="topics" refreshProjects={refresh} />} />
     <Route path="/content-factory/pipeline" element={<Factory key={brand.id+"pipeline"} client={client} brandId={brand.id} section="pipeline" refreshProjects={refresh} />} />
     <Route path="/content-factory/schedules" element={<Factory key={brand.id+"schedules"} client={client} brandId={brand.id} section="schedules" refreshProjects={refresh} />} />
+    <Route path="/repurpose" element={<VariantStudios key={brand.id+"repurpose"} client={client} brand={brand.id} projects={projects.data.projects} studio="repurpose" />} />
+    <Route path="/dubbing" element={<VariantStudios key={brand.id+"dubbing"} client={client} brand={brand.id} projects={projects.data.projects} studio="dubbing" />} />
+    <Route path="/products" element={<VariantStudios key={brand.id+"products"} client={client} brand={brand.id} projects={projects.data.projects} studio="products" />} />
+    <Route path="/product-promotion" element={<VariantStudios key={brand.id+"promotion"} client={client} brand={brand.id} projects={projects.data.projects} studio="promotion" />} />
     <Route path="/planner" element={<WorkspacePlanner client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/research" element={<ProjectResearch client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/research" element={<ProjectResearch client={client} brandId={brand.id} projects={projects.data.projects} />} />
@@ -322,6 +327,10 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
         <NavLink className="studio-nav" to="/research">Research &amp; SEO</NavLink>
         <NavLink className="studio-nav" to="/assistant">AI Assistant</NavLink>
         <NavLink className="studio-nav" to="/content-factory">Content Factory</NavLink>
+        <NavLink className="studio-nav" to="/repurpose">Repurposing</NavLink>
+        <NavLink className="studio-nav" to="/dubbing">Dubbing</NavLink>
+        <NavLink className="studio-nav" to="/products">Products</NavLink>
+        <NavLink className="studio-nav" to="/product-promotion">Product Promotion</NavLink>
         <NavLink className="studio-nav" to="/planner">Content Planner</NavLink>
         <NavLink className="studio-nav" to="/approvals">Approval Center</NavLink>
         <NavLink className="studio-nav" to="/publishing">Social Publishing</NavLink>
