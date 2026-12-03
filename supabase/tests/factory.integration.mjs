@@ -1,0 +1,87 @@
+/* global console */
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { readFileSync, readdirSync } from 'node:fs'
+import { PGlite } from '@electric-sql/pglite'
+
+const db = new PGlite()
+try {
+  await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, created_at timestamptz default now(), banned_until timestamptz); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; create schema storage; create table storage.buckets(id text primary key,name text,public boolean)")
+  for (const file of readdirSync('supabase/migrations').sort()) {
+    await db.exec(readFileSync('supabase/migrations/'+file,'utf8'))
+  }
+  const ask = async (sql,args=[]) => (await db.query(sql,args)).rows[0]?.value
+  const [owner, outsider] = [randomUUID(),randomUUID()]
+  const login = async (user) => {
+    await db.exec('reset role')
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user])
+    await db.exec('set role authenticated')
+  }
+  for (const user of [owner,outsider]) await db.query(
+    'insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[user,user+'@example.test'])
+  await login(outsider)
+  const foreignBrand = await ask("select cfa_onboard('Outside','Outside') as value")
+  await login(owner)
+  const brand = await ask("select cfa_onboard('Factory','Factory') as value")
+  const saveSeries = (id, revision, name) => ask("select cfa_factory_save_series($1,$2,$3,$4,'te',60,480,'{}') as value",
+    [brand,id,revision,name])
+  const series = await saveSeries(null,null,'Telugu fixture')
+  await saveSeries(series,1,'Telugu fixture revised')
+  await assert.rejects(saveSeries(series,1,'stale'),{code:'40001'})
+  assert.equal(await ask('select count(*)::int as value from factory_series_versions'),2)
+  const saveVault = (url) => ask("select cfa_factory_save_vault($1,null,null,'Fixture','Public docs',$2,null,'{}','unreviewed') as value",[brand,url])
+  await assert.rejects(saveVault('https://trusted.test@unsafe.test/path'),{code:'23514'})
+  const vault = await saveVault('https://example.test/source')
+  const topic = await ask("select cfa_factory_topic($1,$2,'  Fixture   Telugu ','long','Synthetic topic',$3) as value",[brand,series,vault])
+  assert.equal(await ask('select title_key as value from factory_topics where id=$1',[topic]),'fixture telugu')
+  await ask("select cfa_factory_save_vault($1,$2,1,'Revised','Public docs','https://example.test/new',null,'{}','editor_verified')",[brand,vault])
+  assert.equal(await ask('select vault_revision as value from factory_topics where id=$1',[topic]),1)
+  await assert.rejects(ask('select cfa_factory_episode($1,$2,null)',[brand,topic]),{code:'42501'})
+  await ask("select cfa_factory_review($1,$2,'approved')",[brand,topic])
+  const episode = await ask('select cfa_factory_episode($1,$2,null) as value',[brand,topic])
+  assert.equal(await ask('select cfa_factory_episode($1,$2,null) as value',[brand,topic]),episode)
+  const workflow = await ask('select cfa_factory_workflow($1,$2) as value',[brand,episode])
+  assert.equal(await ask('select cfa_factory_workflow($1,$2) as value',[brand,episode]),workflow)
+  assert.deepEqual((await db.query('select budget::int,state from workflow_runs where id=$1',[workflow])).rows,[{budget:0,state:'awaiting_approval'}])
+  assert.equal(await ask('select url as value from research_sources where brief_id=(select research_id from factory_episodes where id=$1)',[episode]),'https://example.test/source')
+  await saveSeries(series,2,'Third revision')
+  assert.deepEqual((await db.query('select series_revision,target_seconds from factory_episodes')).rows,[{series_revision:2,target_seconds:480}])
+  assert.equal(await ask('select count(*)::int as value from projects where brand_id=$1',[brand]),1)
+  assert.equal(await ask('select cfa_factory_research_slot($1) as value',[brand]),true)
+  assert.equal(await ask('select cfa_factory_research_slot($1) as value',[brand]),false)
+  const scheduledSource = await ask("select cfa_factory_save_vault($1,null,null,'Scheduled source','Public docs','https://example.test/scheduled',null,$2,'editor_verified') as value",[brand,{collection:'editorial'}])
+  const schedule = await ask("select cfa_factory_save_schedule($1,$2,'short',array[1,2,3,4,5,6,7]::smallint[],(now() at time zone 'UTC')::time,'UTC',(now() at time zone 'UTC')::date,null,'editorial') as value",[brand,series])
+  await assert.rejects(ask('select cfa_factory_record_due()'),{code:'42501'})
+  await login(outsider)
+  assert.equal(await ask('select count(*)::int as value from factory_vault_versions'),0)
+  assert.equal(await ask('select count(*)::int as value from factory_series_versions'),0)
+  await assert.rejects(ask('select cfa_factory_set_schedule($1,$2,false)',[brand,schedule]),{code:'42501'})
+  await assert.rejects(ask("select cfa_factory_topic($1,$2,'Unrelated','short','',$3)",[foreignBrand,series,vault]),{code:'42501'})
+  await db.exec("reset role; insert into release_controls(environment,project_ref,mode,max_projects_per_workspace) values('staging','abcdefghijklmnopqrst','private_beta',1)")
+  await db.query("insert into release_beta_testers(user_id,expires_at) values($1,now()+interval '1 day')",[owner])
+  await login(owner)
+  const additional = await ask("select cfa_factory_topic($1,$2,'Second','short','',null) as value",[brand,series])
+  await ask("select cfa_factory_review($1,$2,'approved')",[brand,additional])
+  await assert.rejects(ask("select cfa_factory_episode($1,$2,null)",[brand,additional]),{code:'23514'})
+  await assert.rejects(ask('select cfa_factory_set_schedule($1,$2,true)',[brand,schedule]),{code:'42501'})
+  await db.exec('reset role; set role service_role')
+  assert.equal(await ask('select cfa_factory_record_due() as value'),0)
+  await db.exec("reset role; insert into factory_schedule_policy select workspace_id,true from brands where id='"+brand+"';")
+  await login(owner)
+  await ask('select cfa_factory_set_schedule($1,$2,true)',[brand,schedule])
+  await db.exec('reset role')
+  await db.exec('set role service_role')
+  assert.equal(await ask('select cfa_factory_record_due() as value'),1)
+  assert.equal(await ask('select cfa_factory_record_due() as value'),0)
+  await db.exec('reset role')
+  assert.equal(await ask('select count(*)::int as value from factory_occurrences'),1)
+  assert.equal(await ask("select count(*)::int as value from factory_occurrences r join factory_topics t on (t.brand_id,t.id)=(r.brand_id,r.topic_id) where t.vault_id=$1 and t.state='proposed'",[scheduledSource]),1)
+  assert.equal(await ask('select count(*)::int as value from generation_jobs'),0)
+  await db.query("update release_beta_testers set revoked_at=now() where user_id=$1",[owner])
+  await db.exec('delete from factory_occurrences; set role service_role')
+  assert.equal(await ask('select cfa_factory_record_due() as value'),0)
+  await login(owner)
+  assert.equal(await ask('select count(*)::int as value from factory_series'),0)
+  await assert.rejects(saveSeries(series,3,'revoked'),{code:'42501'})
+  console.log('Factory verified: optimistic revisions, pinned evidence, URL validation, editorial authorization, episode idempotency, quotas, tenant isolation, schedule replay and revocation.')
+} finally { await db.close() }

@@ -15,3 +15,7 @@ Track local evidence, configuration, unavailable capabilities and approved stagi
 ## Phase 7F
 
 Use the [Phase 7F release gates](PHASE_7F.md) and [hosted evidence](HOSTED_ACCEPTANCE_EVIDENCE.md) for current decisions.
+
+## Phase 8
+
+[Phase 8](PHASE_8.md) inherits the Phase 7F gates. Verify hosted authentication, isolation, production workflow, and scheduler safety on staging before release review.

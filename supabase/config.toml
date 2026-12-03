@@ -26,3 +26,6 @@ verify_jwt = false
 
 [functions.local-ai-worker]
 verify_jwt = false
+
+[functions.factory-github]
+verify_jwt = false

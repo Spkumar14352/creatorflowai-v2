@@ -44,6 +44,8 @@ try {
   let onboarded=false
   let failNext=true
   const projects=[]
+  const series=[]
+  const vault=[]
   const errors=[]
   let adminDataRequests=0
   page.on('pageerror',(error)=>errors.push(error.message))
@@ -73,6 +75,25 @@ try {
     return reply('project')
    }
    if(endpoint==='projects')return reply(projects)
+   if(endpoint==='factory_series')return reply(series.map((row)=>({id:row.series_id,revision:row.revision})))
+   if(endpoint==='factory_series_versions')return reply(series)
+   if(endpoint==='factory_vault')return reply(vault.map((row)=>({id:row.vault_id,revision:row.revision})))
+   if(endpoint==='factory_vault_versions')return reply(vault)
+   if(endpoint==='cfa_factory_save_series'){
+    const body=route.request().postDataJSON()
+    assert.equal(body.p_brand,'brand')
+    assert.equal(body.p_language,'te')
+    series.push({series_id:'series',revision:1,name:body.p_name,language:body.p_language,short_seconds:body.p_short,long_seconds:body.p_long,editorial:body.p_editorial})
+    return reply('series')
+   }
+   if(endpoint==='cfa_factory_save_vault'){
+    const body=route.request().postDataJSON()
+    assert.equal(body.p_brand,'brand')
+    assert.equal(body.p_url,'https://example.test/guide')
+    vault.push({vault_id:'source',revision:1,title:body.p_title,category:body.p_category,source_url:body.p_url,
+     evidence:body.p_evidence,verification:body.p_verification,research_source_id:null})
+    return reply('source')
+   }
    if(endpoint==='cfa_platform_access')return reply({role:null,modules:[],recent:false})
    if(endpoint==='factors')return reply([])
    if(['cfa_platform_overview','cfa_platform_list','cfa_release_observations','cfa_release_control_summary'].includes(endpoint))adminDataRequests+=1
@@ -128,6 +149,22 @@ try {
   await page.getByLabel('Appearance').selectOption(viewport.width<500?'dark':'light')
   await accessibility('projects')
   if(assetDir)await page.screenshot({path:assetDir+'/projects-'+viewport.width+'.png',fullPage:true})
+  await page.goto(base+'/content-factory/series')
+  await page.getByRole('button',{name:'Use AI Shortcut Telugu template'}).click()
+  await page.getByRole('button',{name:'Save series version'}).click()
+  await page.getByRole('status').filter({hasText:'Series version saved.'}).waitFor()
+  await page.getByText('AI Shortcut Telugu',{exact:true}).waitFor()
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+  await accessibility('series manager')
+  if(assetDir)await page.screenshot({path:assetDir+'/factory-series-'+viewport.width+'.png',fullPage:true})
+  await page.getByRole('link',{name:'Virtual Vault',exact:true}).click()
+  await page.getByLabel('Title',{exact:true}).fill('Official public guide')
+  await page.getByLabel('Category',{exact:true}).fill('Tutorial')
+  await page.getByLabel('HTTPS source URL').fill('https://example.test/guide')
+  await page.getByRole('button',{name:'Save source revision'}).click()
+  await page.getByText('Official public guide',{exact:true}).waitFor()
+  await accessibility('virtual vault')
+  if(assetDir)await page.screenshot({path:assetDir+'/factory-vault-'+viewport.width+'.png',fullPage:true})
   await page.goto(base+'/projects/project/timeline')
   await page.getByRole('heading',{name:'Timeline Editor'}).waitFor()
   await page.goto(base+'/billing')
@@ -138,7 +175,7 @@ try {
   assert.deepEqual(errors,[])
   await page.close()
  }
- console.log('Browser fixture passed at desktop and mobile sizes. Axe reported zero configured-rule violations on sign-in and projects.')
+ console.log('Browser fixture passed at desktop and mobile sizes. Axe reported zero configured-rule violations on sign-in, projects, Series Manager and Virtual Vault.')
 } finally {
  await browser?.close()
  dev.kill()

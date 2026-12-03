@@ -20,3 +20,7 @@ For the extended render profile, verify one-input and total temporary disk, host
 ## Phase 7F
 
 Hosted worker start/status require `CFA_RELEASE_ENV`, `CFA_EXPECTED_SUPABASE_ORIGIN` and an identical marker from `cfa_release_identity()`. Review [worker acceptance and staging settings](RELEASE_CONFIGURATION.md) before starting any worker lanes.
+
+## Phase 8
+
+The optional [factory lane](FACTORY_SCHEDULER.md) records planning occurrences only and requires explicit staging and workspace authorization.

@@ -1,3 +1,4 @@
+import { Factory } from '../factory/Factory'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
@@ -216,6 +217,12 @@ function BrandProjects({ client, brand }: { client: SupabaseClient; brand: Brand
     <Route path="/publishing" element={<PublishingStudio client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/approvals" element={<ApprovalCenter client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/assistant" element={<Assistant client={client} brandId={brand.id} projects={projects.data.projects} />} />
+    <Route path="/content-factory" element={<Factory key={brand.id+"overview"} client={client} brandId={brand.id} section="overview" refreshProjects={refresh} />} />
+    <Route path="/content-factory/series" element={<Factory key={brand.id+"series"} client={client} brandId={brand.id} section="series" refreshProjects={refresh} />} />
+    <Route path="/virtual-vault" element={<Factory key={brand.id+"vault"} client={client} brandId={brand.id} section="vault" refreshProjects={refresh} />} />
+    <Route path="/content-factory/topics" element={<Factory key={brand.id+"topics"} client={client} brandId={brand.id} section="topics" refreshProjects={refresh} />} />
+    <Route path="/content-factory/pipeline" element={<Factory key={brand.id+"pipeline"} client={client} brandId={brand.id} section="pipeline" refreshProjects={refresh} />} />
+    <Route path="/content-factory/schedules" element={<Factory key={brand.id+"schedules"} client={client} brandId={brand.id} section="schedules" refreshProjects={refresh} />} />
     <Route path="/planner" element={<WorkspacePlanner client={client} brand={brand} projects={projects.data.projects} />} />
     <Route path="/research" element={<ProjectResearch client={client} brandId={brand.id} projects={projects.data.projects} />} />
     <Route path="/projects/:projectId/research" element={<ProjectResearch client={client} brandId={brand.id} projects={projects.data.projects} />} />
@@ -314,6 +321,7 @@ function SignedIn({ client, ...theme }: ThemeProps & { client: SupabaseClient })
         <NavLink className="studio-nav" to="/brand-kit">Brand Kit</NavLink>
         <NavLink className="studio-nav" to="/research">Research &amp; SEO</NavLink>
         <NavLink className="studio-nav" to="/assistant">AI Assistant</NavLink>
+        <NavLink className="studio-nav" to="/content-factory">Content Factory</NavLink>
         <NavLink className="studio-nav" to="/planner">Content Planner</NavLink>
         <NavLink className="studio-nav" to="/approvals">Approval Center</NavLink>
         <NavLink className="studio-nav" to="/publishing">Social Publishing</NavLink>

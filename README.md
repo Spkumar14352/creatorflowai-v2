@@ -102,3 +102,7 @@ Adds worker supervision, concurrency and restore drills, responsive browser fixt
 ## Phase 7F
 
 Phase 7F prepares controlled staging access and records launch evidence. Private beta, public beta and commercial release remain blocked pending hosted verification and owner approval. Start with [Phase 7F](docs/PHASE_7F.md).
+
+## Phase 8
+
+[Phase 8](docs/PHASE_8.md) documents the Content Factory foundation, current module readiness and remaining staging acceptance.

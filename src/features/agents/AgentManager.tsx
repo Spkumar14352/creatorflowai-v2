@@ -1,6 +1,6 @@
 import { useEffect,useRef,useState,type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { agents,agentById,templateNames,type AgentDefinition } from './registry'
 import type { Project } from '../studio/data'
 
@@ -149,7 +149,11 @@ export function AgentManager({client,brandId,projects}:{client:SupabaseClient;br
   const [error,setError]=useState('')
   const [message,setMessage]=useState('')
   const [template,setTemplate]=useState('readiness')
-  const [project,setProject]=useState('')
+  const [params]=useSearchParams()
+  const [project,setProject]=useState(()=>{
+    const pinned=params.get('project')
+    return projects.some((item)=>item.id===pinned&&!item.archived_at)?pinned??'':''
+  })
   const [objective,setObjective]=useState('')
   const [budget,setBudget]=useState('0')
   const [runId,setRunId]=useState('')
