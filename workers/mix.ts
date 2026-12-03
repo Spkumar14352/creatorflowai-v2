@@ -148,14 +148,16 @@ export async function verifyDecodable(file:string,cwd:string) {
 }
 
 export async function composeFactoryScenes(cwd: string, clips: Clip[], sources: Map<string, Source>,
-  profile: string, fps: number, durationMs: number) {
+  profile: string, fps: number, durationMs: number, reuseVerifiedMaster = false) {
   const visuals=clips.filter((clip)=>clip.track==='video')
   // Match the approved frame grid before claiming exact slide boundaries.
   if (visuals.some((clip)=>Math.abs(Math.round(clip.startMs*fps/1000)*1000/fps-clip.startMs)>1
     || Math.abs(Math.round(clip.durationMs*fps/1000)*1000/fps-clip.durationMs)>1))
     throw new Error('Factory scene timing must align to the approved frame rate')
-  await mixTimeline(cwd,visuals,sources,profile,fps,'production',durationMs)
-  await rename(cwd+'/output.mp4',cwd+'/master.mp4')
+  if (!reuseVerifiedMaster) {
+    await mixTimeline(cwd,visuals,sources,profile,fps,'production',durationMs)
+    await rename(cwd+'/output.mp4',cwd+'/master.mp4')
+  }
   await command('ffmpeg',['-hide_banner','-loglevel','error','-y','-nostdin','-protocol_whitelist','file,pipe',
     '-i','master.mp4','-map','0:v:0','-frames:v','1','-threads','1','thumbnail.jpg'],cwd,20000)
   await mixTimeline(cwd,clips.filter((clip)=>clip.track!=='video'),sources,profile,fps)

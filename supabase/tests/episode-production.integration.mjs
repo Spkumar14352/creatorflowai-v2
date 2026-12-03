@@ -131,6 +131,9 @@ try {
       await ingest(id,file)
       await read('select cfa_factory_register_render_artifact($1,$2,$3,$4)',[output,job.lease,kind,id])
     }
+    const priorMaster=await inspectFile(join(root,'master.mp4'),8388608)
+    await composeFactoryScenes(root,job.plan.clips,sources,job.plan.profile,job.plan.fps,job.plan.sceneDurationMs,true)
+    assert.equal((await inspectFile(join(root,'master.mp4'),8388608)).checksum,priorMaster.checksum)
     for(const [time,dominant] of [[1,0],[3,1],[5,2]]) {
       const rgb=execFileSync('ffmpeg',['-v','error','-ss',String(time),'-i','output.mp4','-vf','crop=2:2:360:620',
         '-frames:v','1','-pix_fmt','rgb24','-f','rawvideo','-'],{cwd:root})

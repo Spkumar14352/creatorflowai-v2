@@ -48,6 +48,11 @@ async function update(claim: Claim, stage: string, output: string | null = null)
   await rpc('cfa_profile_render_update',{p_export:claim.exportId,p_lease:claim.lease,p_stage:stage,p_output:output})
 }
 
+function factoryArtifactId(exportId: string, kind: string) {
+  const key=createHash('md5').update(exportId+':'+kind).digest('hex')
+  return key.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5')
+}
+
 async function render(exportId: string, claim?: Claim) {
   const { data: record, error } = await client.from('exports')
     .select('id,brand_id,project_id,timeline_version_id,settings,status').eq('id', exportId)
@@ -130,12 +135,30 @@ async function render(exportId: string, claim?: Claim) {
     if(leaseLost)throw new Error('Extended render lease unavailable')
     if(claim)await update(claim,'rendering')
     if (claim && sceneDuration!=null) {
-      await composeFactoryScenes(cwd,clips,sources,claim.plan.profile,claim.plan.fps,sceneDuration)
+      const derivatives={raw_master:factoryArtifactId(exportId,'raw_master'),thumbnail:factoryArtifactId(exportId,'thumbnail')}
+      const {data:existingArtifacts,error:artifactError}=await client.from('asset_versions')
+        .select('id,storage_path,checksum,size_bytes,mime_type').eq('brand_id',record.brand_id)
+        .in('id',Object.values(derivatives)).not('verified_at','is',null)
+      if (artifactError) throw new Error('Factory artifact recovery could not be verified')
+      const existingMaster=existingArtifacts.find((item)=>item.id===derivatives.raw_master)
+      if(existingMaster) {
+        if(existingMaster.mime_type!=='video/mp4'||!existingMaster.checksum||!existingMaster.size_bytes||existingMaster.size_bytes>uploadLimit)
+          throw new Error('Verified Factory master is unavailable')
+        const signed=await storage.createSignedUrl(existingMaster.storage_path,60)
+        if(signed.error||!signed.data)throw new Error('Could not authorize existing Factory master')
+        await cachePrivateMedia(signed.data.signedUrl,storageOrigin,join(cwd,'master.mp4'),{
+          mime:existingMaster.mime_type,checksum:existingMaster.checksum,bytes:existingMaster.size_bytes,
+        })
+      }
+      await composeFactoryScenes(cwd,clips,sources,claim.plan.profile,claim.plan.fps,sceneDuration,Boolean(existingMaster))
       for (const [kind,file,mime] of [['raw_master','master.mp4','video/mp4'],['thumbnail','thumbnail.jpg','image/jpeg']] as const) {
+        const versionId=derivatives[kind]
+        if (existingArtifacts.some((item)=>item.id===versionId)) {
+          await rpc('cfa_factory_register_render_artifact',{p_export:exportId,p_lease:claim.lease,p_kind:kind,p_version:versionId})
+          continue
+        }
         const derivative=await inspectFile(join(cwd,file),uploadLimit)
         if(derivative.mime!==mime)throw new Error('Factory derivative failed validation')
-        const key=createHash('md5').update(exportId+':'+kind).digest('hex')
-        const versionId=key.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5')
         const params={p_actor:record.settings.requestedBy,p_brand_id:record.brand_id,p_asset_id:null,p_version_id:versionId,
           p_name:file,p_category:mime.split('/')[0],p_mime_type:mime,p_size:derivative.bytes,p_checksum:derivative.checksum}
         const registered=await rpc<{path:string;verified:boolean}>('cfa_ingest_media',{...params,p_finalize:false})
