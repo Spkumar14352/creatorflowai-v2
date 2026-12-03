@@ -23,3 +23,7 @@ update public.media_render_profiles set enabled=true where id='portrait-720';
 ```
 
 Keep the Phase 7F marker and exact V2 staging origin configured. Use the existing render lane with `CFA_WORKER_LANES=render`, `CFA_RENDER_PROFILES=portrait-720`, the required worker identity settings and `CFA_RENDER_FONT_TE` or the relevant language font. Deploy matching application and render-worker revisions after migration. The combined readiness requires private Storage and the operator-approved worker. No additional provider keys are required for the uploaded-media path.
+
+## Phase 8C.2 scene production
+
+See the [updated capability matrix](PHASE_8C2_COMPLETION.md) and the [staging setup and scene assembly walkthrough](FACTORY_MULTI_SCENE_ASSEMBLY.md).

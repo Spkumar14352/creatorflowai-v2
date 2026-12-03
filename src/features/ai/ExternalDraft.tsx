@@ -5,9 +5,9 @@ type Options={byokRevision:number|null;models:{id:string;name:string;languages:s
  workers:{id:string;label:string;model:string;seen:string|null}[]}
 const formats=['ideas','script','documentary','scenes','narration','seo','plan','repurpose','translation']
 
-export function ExternalDraft({client,brand,conversation,language,prompt,format,blocked,onQueued}:{
+export function ExternalDraft({client,brand,conversation,language,prompt,format,blocked,onQueued,factoryEpisode,factoryScript}:{
  client:SupabaseClient;brand:string;conversation:string;language:string;prompt:string;format:string;
- blocked:boolean;onQueued:()=>void
+ factoryEpisode?:string;factoryScript?:string;blocked:boolean;onQueued:()=>void
 }) {
  const [options,setOptions]=useState<Options|null>(null)
  const [target,setTarget]=useState('')
@@ -16,7 +16,7 @@ export function ExternalDraft({client,brand,conversation,language,prompt,format,
  const [busy,setBusy]=useState(false)
  const [observedAt,setObservedAt]=useState(()=>Date.now())
  const prior=useRef<{fingerprint:string;id:string}|null>(null)
- const fingerprint=JSON.stringify([target,conversation,format,language,prompt,options?.byokRevision])
+ const fingerprint=JSON.stringify([target,conversation,format,language,prompt,options?.byokRevision,factoryScript])
  useEffect(()=>{
   const abort=new AbortController()
   void client.rpc('cfa_ai_execution_options',{p_brand:brand}).abortSignal(abort.signal).then(({data,error})=>{
@@ -36,7 +36,7 @@ export function ExternalDraft({client,brand,conversation,language,prompt,format,
   const id=prior.current.id
   setBusy(true);setStatus('')
   try {
-   const result=await client.rpc('cfa_ai_enqueue_text',{p_brand:brand,p_conversation:conversation,p_request:id,
+   const result=await client.rpc(factoryEpisode?'cfa_factory_submit_text':'cfa_ai_enqueue_text',{...(factoryEpisode?{p_episode:factoryEpisode,p_script_job:factoryScript??null}:{}),p_brand:brand,p_conversation:conversation,p_request:id,
     p_prompt:prompt,p_format:format,p_language:language,p_mode:mode,p_target:target.split(':')[1],
     p_revision:mode==='byok'?options?.byokRevision:null})
    if(result.error)throw result.error
@@ -58,7 +58,7 @@ export function ExternalDraft({client,brand,conversation,language,prompt,format,
   </label>}
   <p className="text-sm text-muted">These modes send the current prompt and selected task and language.</p>
   <button className="studio-secondary w-fit" disabled={blocked||busy||!selected||confirmed!==fingerprint||
-    !prompt.trim()||!formats.includes(format)} onClick={()=>void submit()}>Authorize and queue text draft</button>
+    !prompt.trim()||!(factoryEpisode?['script','scenes']:formats).includes(format)} onClick={()=>void submit()}>Authorize and queue text draft</button>
   {status&&<p role="status">{status}</p>}
  </section>
 }

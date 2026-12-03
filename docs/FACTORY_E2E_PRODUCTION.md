@@ -12,3 +12,7 @@ The local artifact is a six-second 720×1280 MP4 with synthetic audio and Telugu
 ## Provider acceptance
 
 OpenAI managed text, OpenAI BYOK, local Ollama, Replicate image and video, and narration generation require separate operator-authorized runs using the existing services. No credentials, approved budget, local model or hosted acceptance environment were provided for these tests. Real provider verification remains blocked. The local render does not establish generation or publishing readiness.
+
+## Phase 8C.2 scene production
+
+See the [updated capability matrix](PHASE_8C2_COMPLETION.md) and the [staging setup and scene assembly walkthrough](FACTORY_MULTI_SCENE_ASSEMBLY.md).

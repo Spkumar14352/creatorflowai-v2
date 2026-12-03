@@ -85,6 +85,14 @@ try {
     id:'plan',revision:1,plan_hash:'a'.repeat(64),decision:null,status:null,stage:null,
     plan:{script:'తెలుగు fixture script',profile:'portrait-720',durationMs:45000,timeline:[]},
    }]})
+   if(endpoint==='blueprint_versions')return reply([{id:'reviewed-board',version_no:2}])
+   if(endpoint==='blueprint_scenes')return reply([{scene_id:'scene-1',blueprint_version_id:'reviewed-board',position:0,duration_ms:45000}])
+   if(endpoint==='cfa_factory_prepare_scenes'){
+    const payload=route.request().postDataJSON()
+    assert.equal(payload.p_storyboard,'reviewed-board')
+    assert.equal(payload.p_scenes[0].asset,'scene-image')
+    return reply('plan')
+   }
    if(endpoint==='cfa_factory_review_production'){
     const payload=route.request().postDataJSON()
     assert.equal(payload.p_hash,'a'.repeat(64))
@@ -110,6 +118,10 @@ try {
    if(endpoint==='cfa_platform_access')return reply({role:null,modules:[],recent:false})
    if(endpoint==='factors')return reply([])
    if(['cfa_platform_overview','cfa_platform_list','cfa_release_observations','cfa_release_control_summary'].includes(endpoint))adminDataRequests+=1
+   if(endpoint==='asset_versions'&&url.searchParams.has('mime_type'))return reply([
+    {id:'scene-image',mime_type:'image/png',version_no:1,media_assets:{name:'First scene'}},
+    {id:'audio-wave',mime_type:'audio/wav',version_no:1,media_assets:{name:'Narration track'}},
+   ])
    if(endpoint==='asset_versions'||endpoint==='timeline_versions')return reply([])
    if(endpoint==='cfa_billing_overview')return reply({balance:{available:0,reserved:0},configured:false,catalog:[],
     orders:[],ledger:[],rates:[],totals:{purchased:0,granted:0,consumed:0,released:0,refunds:0}})
@@ -183,6 +195,14 @@ try {
   await page.getByText('Revision 1 · Waiting for review',{exact:true}).click()
   await page.getByRole('button',{name:'Approve exact plan'}).click()
   await page.getByRole('status').filter({hasText:'Exact plan approved.'}).waitFor()
+  await page.getByRole('button',{name:'Prepare production plan'}).click()
+  await page.getByLabel('Reviewed storyboard').selectOption('reviewed-board')
+  await page.getByLabel('Verified scene visual').selectOption('scene-image')
+  await page.locator('select[name=narration]').selectOption('audio-wave')
+  await page.getByLabel('Script',{exact:true}).fill('తెలుగు fixture')
+  if(assetDir)await page.screenshot({path:assetDir+'/factory-scenes-'+viewport.width+'.png',fullPage:true})
+  await page.getByRole('button',{name:'Save plan for review'}).click()
+  await page.getByRole('status').filter({hasText:'Production plan saved for review.'}).waitFor()
   await accessibility('episode production')
   if(assetDir)await page.screenshot({path:assetDir+'/factory-production-'+viewport.width+'.png',fullPage:true})
   await page.goto(base+'/projects/project/timeline')

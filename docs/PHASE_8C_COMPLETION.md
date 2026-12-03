@@ -13,3 +13,7 @@
 This is a working provider-free, human-assisted production path for short episodes, with remaining 8C work listed above. Phase 9 requires separate direction.
 
 See [architecture](FACTORY_PRODUCTION_ORCHESTRATION.md), [checkpoint rules](FACTORY_CHECKPOINTS.md), and [integrated test](FACTORY_E2E_PRODUCTION.md).
+
+## Phase 8C.2 scene production
+
+See the [updated capability matrix](PHASE_8C2_COMPLETION.md) and the [staging setup and scene assembly walkthrough](FACTORY_MULTI_SCENE_ASSEMBLY.md).

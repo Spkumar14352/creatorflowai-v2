@@ -4,12 +4,12 @@ import { copyFile, mkdtemp, rm, statfs } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { uploadLimit } from '../supabase/functions/media-upload/handler.ts'
-import { mixTimeline, probeMedia } from './mix.ts'
+import { composeFactoryScenes, mixTimeline, probeMedia } from './mix.ts'
 import { cachePrivateMedia, inspectFile } from './media-stream.ts'
 import { createHash } from 'node:crypto'
 import { renderFormat } from '../src/features/production/renderProfiles.ts'
 
-type Plan = { brand: string; project: string; timeline: string; profile: string; fps: number; master: string; clips: Clip[];
+type Plan = { brand: string; project: string; timeline: string; profile: string; fps: number; master: string | null; sceneDurationMs?: number; clips: Clip[];
   sources: {id: string; checksum: string; size: number; mime: string}[] }
 type Claim = { exportId: string; lease: string; plan: Plan; planHash: string; canonicalPlan: string; factoryDurationMs?: number | null }
 const enabledProfiles=(process.env.CFA_RENDER_PROFILES??'').split(',').filter((value)=>value&&(value!=='landscape-1080-5m'||process.env.CFA_ENABLE_EXTENDED_RENDER==='true'))
@@ -48,6 +48,11 @@ async function update(claim: Claim, stage: string, output: string | null = null)
   await rpc('cfa_profile_render_update',{p_export:claim.exportId,p_lease:claim.lease,p_stage:stage,p_output:output})
 }
 
+function factoryArtifactId(exportId: string, kind: string) {
+  const key=createHash('md5').update(exportId+':'+kind).digest('hex')
+  return key.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5')
+}
+
 async function render(exportId: string, claim?: Claim) {
   const { data: record, error } = await client.from('exports')
     .select('id,brand_id,project_id,timeline_version_id,settings,status').eq('id', exportId)
@@ -62,7 +67,10 @@ async function render(exportId: string, claim?: Claim) {
   if (record.status !== 'processing') throw new Error('Claim the export before rendering')
   const { data: saved, error: missing } = await client.from('timeline_versions').select('tracks,raw_master_version_id')
     .eq('id', record.timeline_version_id).eq('brand_id', record.brand_id).eq('project_id', record.project_id).single()
-  if (missing || !saved.raw_master_version_id) throw new Error('Saved timeline is unavailable')
+  const sceneDuration=claim?.plan.sceneDurationMs
+  if (missing || (!saved.raw_master_version_id && sceneDuration==null)) throw new Error('Saved timeline is unavailable')
+  if (sceneDuration!=null && (sceneDuration!==claim?.factoryDurationMs || saved.raw_master_version_id!==null))
+    throw new Error('Factory scene timeline does not match the render claim')
   if (claim && claim.plan.master !== saved.raw_master_version_id) throw new Error('Raw visual master changed')
   const extended=claim?.plan.profile==='landscape-1080-5m'
   const inputLimit=extended?67108864:uploadLimit
@@ -93,7 +101,8 @@ async function render(exportId: string, claim?: Claim) {
       },()=>{leaseLost=true}).finally(()=>{heartbeatInProgress=false})
   },45000):null
   try {
-    const ids = [...new Set([saved.raw_master_version_id, ...clips.flatMap((clip) => clip.assetVersionId ? [clip.assetVersionId] : [])])]
+    const masterId=saved.raw_master_version_id as string | null
+    const ids = [...new Set([...(masterId ? [masterId] : []), ...clips.flatMap((clip) => clip.assetVersionId ? [clip.assetVersionId] : [])])]
     const disk=await statfs(cwd)
     if(disk.bavail*disk.bsize < (extended?268435456+outputLimit*4:(ids.length+4)*uploadLimit)) throw new Error('Insufficient temporary disk for this render')
     const sources = new Map<string, { file: string; image: boolean }>()
@@ -109,8 +118,8 @@ async function render(exportId: string, claim?: Claim) {
       if(claim&&(!pinned||pinned.checksum!==version.checksum||pinned.size!==version.size_bytes||pinned.mime!==version.mime_type)) {
         throw new Error('Stored source differs from the render plan')
       }
-      if (index === 0 && version.mime_type !== 'video/mp4') throw new Error('Master must be MP4')
-      const file = index === 0 ? 'master.mp4' : `input-${index}.${ext.get(version.mime_type)}`
+      if (id === masterId && version.mime_type !== 'video/mp4') throw new Error('Master must be MP4')
+      const file = id === masterId ? 'master.mp4' : `input-${index}.${ext.get(version.mime_type)}`
       const signed=await storage.createSignedUrl(version.storage_path,60)
       if(signed.error||!signed.data)throw new Error('Could not authorize render source')
       await cachePrivateMedia(signed.data.signedUrl,storageOrigin,join(cwd,file),{
@@ -125,7 +134,46 @@ async function render(exportId: string, claim?: Claim) {
     }
     if(leaseLost)throw new Error('Extended render lease unavailable')
     if(claim)await update(claim,'rendering')
-    await mixTimeline(cwd, clips, sources, claim?.plan.profile, claim?.plan.fps)
+    if (claim && sceneDuration!=null) {
+      const derivatives={raw_master:factoryArtifactId(exportId,'raw_master'),thumbnail:factoryArtifactId(exportId,'thumbnail')}
+      const {data:existingArtifacts,error:artifactError}=await client.from('asset_versions')
+        .select('id,storage_path,checksum,size_bytes,mime_type').eq('brand_id',record.brand_id)
+        .in('id',Object.values(derivatives)).not('verified_at','is',null)
+      if (artifactError) throw new Error('Factory artifact recovery could not be verified')
+      const existingMaster=existingArtifacts.find((item)=>item.id===derivatives.raw_master)
+      if(existingMaster) {
+        if(existingMaster.mime_type!=='video/mp4'||!existingMaster.checksum||!existingMaster.size_bytes||existingMaster.size_bytes>uploadLimit)
+          throw new Error('Verified Factory master is unavailable')
+        const signed=await storage.createSignedUrl(existingMaster.storage_path,60)
+        if(signed.error||!signed.data)throw new Error('Could not authorize existing Factory master')
+        await cachePrivateMedia(signed.data.signedUrl,storageOrigin,join(cwd,'master.mp4'),{
+          mime:existingMaster.mime_type,checksum:existingMaster.checksum,bytes:existingMaster.size_bytes,
+        })
+      }
+      await composeFactoryScenes(cwd,clips,sources,claim.plan.profile,claim.plan.fps,sceneDuration,Boolean(existingMaster))
+      for (const [kind,file,mime] of [['raw_master','master.mp4','video/mp4'],['thumbnail','thumbnail.jpg','image/jpeg']] as const) {
+        const versionId=derivatives[kind]
+        if (existingArtifacts.some((item)=>item.id===versionId)) {
+          await rpc('cfa_factory_register_render_artifact',{p_export:exportId,p_lease:claim.lease,p_kind:kind,p_version:versionId})
+          continue
+        }
+        const derivative=await inspectFile(join(cwd,file),uploadLimit)
+        if(derivative.mime!==mime)throw new Error('Factory derivative failed validation')
+        const params={p_actor:record.settings.requestedBy,p_brand_id:record.brand_id,p_asset_id:null,p_version_id:versionId,
+          p_name:file,p_category:mime.split('/')[0],p_mime_type:mime,p_size:derivative.bytes,p_checksum:derivative.checksum}
+        const registered=await rpc<{path:string;verified:boolean}>('cfa_ingest_media',{...params,p_finalize:false})
+        if (!registered.verified) {
+          const sent=await storage.upload(registered.path,await openAsBlob(join(cwd,file),{type:mime}),{contentType:mime,upsert:false})
+          if (sent.error) {
+            const existing=await storage.createSignedUrl(registered.path,60)
+            if(existing.error||!existing.data)throw new Error('Factory derivative storage write failed')
+            await cachePrivateMedia(existing.data.signedUrl,storageOrigin,join(cwd,'verified-'+file),{...derivative,mime})
+          }
+          await rpc('cfa_ingest_media',{...params,p_finalize:true})
+        }
+        await rpc('cfa_factory_register_render_artifact',{p_export:exportId,p_lease:claim.lease,p_kind:kind,p_version:versionId})
+      }
+    } else await mixTimeline(cwd, clips, sources, claim?.plan.profile, claim?.plan.fps)
     if (claim?.factoryDurationMs != null) {
       const probe = await probeMedia('output.mp4',cwd)
       const duration = Number(probe.format.duration)
