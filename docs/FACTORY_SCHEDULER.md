@@ -15,3 +15,7 @@ A manager can enable or pause an approved schedule in the UI. In a protected wor
 The worker records at most 100 due planning occurrences per scan. It checks current brand and workspace roles, account confirmation and ban state, and beta eligibility. It locks candidates and deduplicates by schedule and local date. The PostgreSQL timezone database resolves UTC instants. A repeated local clock time resolves to the standard-time instant, and a nonexistent spring-forward local time moves forward by the offset change. The scheduler considers only the current local day and a 15-minute lookback window. It skips older occurrences, including missed runs outside that window.
 
 Disable the worker flag or revoke workspace policy to stop processing. The existing supervisor controls leases and status. An occurrence stores the series revision and schedule identity with its time. If a collection is configured, it can also propose one unused editor-verified source from that collection. The proposal cites the source revision and requires ordinary manager approval. It creates no paid request, wallet reservation, production job, publication or automatic episode.
+
+## Phase 8D.2
+
+See the [scheduled production capability matrix](PHASE_8D2_COMPLETION.md) and [staging workflow](SCHEDULED_PRODUCTION_WORKFLOWS.md). Hosted acceptance remains a separate gate.

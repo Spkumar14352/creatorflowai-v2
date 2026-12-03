@@ -11,7 +11,8 @@ import { composeFactoryScenes, mixTimeline, probeMedia } from '../../workers/mix
 import { inspectFile } from '../../workers/media-stream.ts'
 import { serializeSubtitles } from '../../src/features/production/subtitles.ts'
 
-const multi=process.env.CFA_FACTORY_SCENES==='true'
+const scheduled=process.env.CFA_FACTORY_SCHEDULED==='true'
+const multi=scheduled||process.env.CFA_FACTORY_SCENES==='true'
 const font=process.env.CFA_RENDER_FONT_TE
 if(!font)throw new Error('Set CFA_RENDER_FONT_TE for the provider-free integration.')
 const root=process.env.CFA_8C_EVIDENCE ? resolve(process.env.CFA_8C_EVIDENCE) : await mkdtemp(join(tmpdir(),'cfa-8c-'))
@@ -34,12 +35,49 @@ try {
   await login(owner)
   const brand=await read("select cfa_onboard('Telugu fixture','Shorts') as value")
   const series=await read("select cfa_factory_save_series($1,null,null,'AI Shortcut Telugu','te',6,300,'{}') as value",[brand])
-  const vault=await read("select cfa_factory_save_vault($1,null,null,'Synthetic training source','Tutorial','https://example.test/approved',null,'{}','editor_verified') as value",[brand])
-  const topic=await read("select cfa_factory_topic($1,$2,'తెలుగు వీడియో','short','Authorized fixture',$3) as value",[brand,series,vault])
-  await read("select cfa_factory_review($1,$2,'approved')",[brand,topic])
-  const episode=await read('select cfa_factory_episode($1,$2,null) as value',[brand,topic])
-  const project=await read('select project_id as value from factory_episodes where id=$1',[episode])
-  const workflow=await read('select cfa_factory_workflow($1,$2) as value',[brand,episode])
+  const tick=async()=>{
+    await db.exec("reset role; update factory_automation_runs set next_check_at=now(); set role service_role")
+    return read('select cfa_factory_coordinate_due() as value')
+  }
+  let schedule=null, episode, workflow, project
+  const vault=await read("select cfa_factory_save_vault($1,null,null,'Synthetic training source','Tutorial','https://example.test/approved',null,$2,'editor_verified') as value",[brand,{collection:'editorial'}])
+  if(scheduled) {
+    const workspace=await read('select workspace_id as value from brands where id=$1',[brand])
+    await db.exec("reset role; insert into release_controls(environment,project_ref) values('staging','abcdefghijklmnopqrst')")
+    await db.query('insert into factory_schedule_policy values($1,true)',[workspace])
+    await db.query('insert into factory_production_policy values($1,true)',[workspace])
+    await db.exec("update media_render_profiles set enabled=true where id='portrait-720'")
+    await login(owner)
+    await read("select cfa_factory_save_automation($1,$2,0,'provider_free',true,array['short'],1,3,2,'skip',(now() at time zone 'Asia/Kolkata')::date,null)",[brand,series])
+    schedule=await read("select cfa_factory_save_schedule($1,$2,'short',array[1,2,3,4,5,6,7]::smallint[],(now() at time zone 'Asia/Kolkata')::time,'Asia/Kolkata',(now() at time zone 'Asia/Kolkata')::date,null,'editorial') as value",[brand,series])
+    await read('select cfa_factory_set_schedule($1,$2,true)',[brand,schedule])
+    await service()
+    assert.equal(await read('select cfa_factory_record_due() as value'),1)
+    assert.equal(await read('select cfa_factory_record_due() as value'),0)
+    await tick()
+    await login(owner)
+    const topic=await read('select topic_id as value from factory_occurrences where schedule_id=$1',[schedule])
+    assert.ok(topic)
+    assert.ok(await read('select expected_at as value from cfa_factory_schedule_forecast($1) where id=$2',[brand,schedule]))
+    await read('select cfa_factory_run_today($1,$2)',[brand,schedule])
+    assert.equal(await read('select count(*)::int as value from factory_occurrences where schedule_id=$1',[schedule]),1)
+    assert.equal(await read('select episode_id as value from factory_automation_runs where schedule_id=$1',[schedule]),null)
+    await read("select cfa_factory_review($1,$2,'approved')",[brand,topic])
+    await tick()
+    await tick()
+    await login(owner)
+    episode=await read('select episode_id as value from factory_automation_runs where schedule_id=$1',[schedule])
+    workflow=await read('select workflow_id as value from factory_automation_runs where schedule_id=$1',[schedule])
+    assert.ok(episode&&workflow)
+    assert.equal(await read('select cfa_factory_episode($1,$2,null) as value',[brand,topic]),episode)
+    project=await read('select project_id as value from factory_episodes where id=$1',[episode])
+  } else {
+    const topic=await read("select cfa_factory_topic($1,$2,'తెలుగు వీడియో','short','Authorized fixture',$3) as value",[brand,series,vault])
+    await read("select cfa_factory_review($1,$2,'approved')",[brand,topic])
+    episode=await read('select cfa_factory_episode($1,$2,null) as value',[brand,topic])
+    project=await read('select project_id as value from factory_episodes where id=$1',[episode])
+    workflow=await read('select cfa_factory_workflow($1,$2) as value',[brand,episode])
+  }
   const scenes=(multi?['తెలుగు కథ','చిన్న వివరణ','చివరి దృశ్యం']:['తెలుగు కథ','చిన్న వివరణ']).map((narration)=>({key:randomUUID(),description:narration,narration,durationMs:multi?2000:3000}))
   const draft=await read('select cfa_save_blueprint($1,$2,null,$3,false) as value',[brand,project,JSON.stringify(scenes)])
   const board=await read('select cfa_save_blueprint($1,$2,$3,$4,true) as value',[brand,project,draft,JSON.stringify(scenes)])
@@ -85,13 +123,24 @@ try {
   assert.equal(await read('select count(*)::int as value from factory_production_plans where brand_id=$1',[foreign]),0)
   await assert.rejects(read('select cfa_factory_production_status($1,$2)',[brand,episode]),{code:'42501'})
 
-  await db.exec("reset role; insert into release_controls(environment,project_ref) values('staging','abcdefghijklmnopqrst')")
-  await db.query('insert into factory_production_policy select workspace_id,true from brands where id=$1',[brand])
-  await db.exec("update media_render_profiles set enabled=true where id='portrait-720'")
+  if(!scheduled) {
+    await db.exec("reset role; insert into release_controls(environment,project_ref) values('staging','abcdefghijklmnopqrst')")
+    await db.query('insert into factory_production_policy select workspace_id,true from brands where id=$1',[brand])
+    await db.exec("update media_render_profiles set enabled=true where id='portrait-720'")
+  }
   await login(owner)
   await assert.rejects(queue(),{code:'42501'})
   await review('approved')
-  let output=await queue()
+  let output
+  if(scheduled) {
+    await tick()
+    await login(owner)
+    output=await read('select export_id as value from factory_automation_runs where schedule_id=$1',[schedule])
+    assert.ok(output)
+    await tick()
+    await login(owner)
+    assert.equal(await read('select export_id as value from factory_automation_runs where schedule_id=$1',[schedule]),output)
+  } else output=await queue()
   assert.equal(await queue(),output)
   await review('revoked')
   await service()
@@ -100,12 +149,19 @@ try {
   await login(owner)
   await assert.rejects(queue(),{code:'42501'})
   await review('approved')
-  if(multi) {
+  if(multi&&!scheduled) {
     await read('select cfa_profile_render_cancel($1)',[output])
     const previous=output
     output=await read('select cfa_factory_queue_production($1,$2,$3,true) as value',[brand,plan,hash])
     assert.notEqual(output,previous)
     assert.equal(await queue(),output)
+  }
+  if(scheduled) {
+    await read('select cfa_factory_set_schedule($1,$2,false)',[brand,schedule])
+    await service()
+    assert.equal(await claim(),null)
+    await login(owner)
+    await read('select cfa_factory_set_schedule($1,$2,true)',[brand,schedule])
   }
   await service()
   const job=await claim()
@@ -173,6 +229,51 @@ try {
     await read("select cfa_review_decide($1,$2,$3,'approved',$4,null)",[brand,thumbnailReview,randomUUID(),
       {quality:true,language:true,brand:true,metadata:true,rights:true,exactVersion:true}])
   }
+  if(scheduled) {
+    await tick()
+    await login(owner)
+    assert.equal(await read('select stage as value from factory_automation_runs where schedule_id=$1',[schedule]),'completed')
+  }
+  if(scheduled) {
+    // Synthetic reporting fixtures only. No account connection or publication request is made.
+    await db.exec('reset role')
+    const account=randomUUID(), publication=randomUUID(), sync=randomUUID()
+    const end=await read("select ((now() at time zone 'America/Los_Angeles')::date-1)::text as value")
+    await db.query("insert into social_accounts(id,brand_id,platform,external_account_id,connection_state,verified_at,scopes) values($1,$2,'youtube','fixture','connected',now(),array['https://www.googleapis.com/auth/yt-analytics.readonly'])",[account,brand])
+    await db.query("insert into social_credentials_refs(social_account_id,secret_ref) values($1,'synthetic-fixture')",[account])
+    await db.query("insert into publishing_jobs(id,brand_id,export_id,approval_id,social_account_id,metadata,status,external_post_id,platform_confirmed_at,idempotency_key) values($1,$2,$3,$4,$5,'{\"privacy\":\"unlisted\"}','published','abcdefghijk',now()-interval '30 days',$1::uuid::text)",
+      [publication,brand,output,approval,account])
+    await db.query("insert into analytics_sync_jobs(id,brand_id,account_id,state) values($1,$2,$3,'completed')",[sync,brand,account])
+    const insertDay=(day)=>db.query("insert into analytics_measurements(brand_id,publishing_job_id,metric,value,unit,period_start,period_end,source,retrieved_at,sync_job_id) values($1,$2,'views',$3,'count',(($4::date-$5::int)::timestamp at time zone 'America/Los_Angeles'),(($4::date-$5::int+1)::timestamp at time zone 'America/Los_Angeles'),'youtube_analytics_daily_v1',now(),$6)",
+      [brand,publication,day<7?4:2,end,day,sync])
+    for(let day=1;day<=13;day++)await insertDay(day)
+    await login(owner)
+    const intelligence=()=>read('select cfa_factory_intelligence($1,$2,$3) as value',[brand,series,end])
+    assert.deepEqual((await intelligence()).evidence,[])
+    await db.exec('reset role')
+    await insertDay(0)
+    await login(owner)
+    const observation=(await intelligence()).evidence[0]
+    assert.equal(observation.publication,publication)
+    assert.equal(observation.episode,episode)
+    assert.equal(observation.export_id,output)
+    assert.equal(observation.early,14)
+    assert.equal(observation.late,28)
+    assert.equal(observation.ids.length,14)
+    const suggest=()=>read('select cfa_factory_propose_followup($1,$2,$3,$4) as value',[brand,series,publication,end])
+    const followup=await suggest()
+    assert.equal(await suggest(),followup)
+    await login(outsider)
+    await assert.rejects(intelligence(),{code:'42501'})
+    await db.exec("reset role; update social_accounts set connection_state='disconnected' where external_account_id='fixture'")
+    await login(owner)
+    assert.deepEqual((await intelligence()).evidence,[])
+    await assert.rejects(read("select cfa_factory_review($1,$2,'approved')",[brand,followup]),{code:'22023'})
+    await db.exec("reset role; update social_accounts set connection_state='connected' where external_account_id='fixture'; delete from analytics_measurements;")
+    await login(owner)
+    assert.deepEqual((await intelligence()).evidence,[])
+    await writeFile(join(root,'analytics-fixture.json'),JSON.stringify({synthetic:true,periodEnd:end,observation,followup},null,2))
+  }
   const finalPackage=(await read('select cfa_factory_production_status($1,$2) as value',[brand,episode])).plans[0]
   if(multi) {
     assert.equal(finalPackage.artifacts.thumbnail.approved,true)
@@ -184,7 +285,7 @@ try {
   await writeFile(join(root,'manifest.json'),JSON.stringify({export:output,checksum:rendered.checksum,approval,
     planHash:hash,artifacts:finalPackage.artifacts,seo:finalPackage.seo,sources:finalPackage.sources},null,2))
   console.log(JSON.stringify({environment:'PGlite database and local FFmpeg with filesystem bytes',
-    mode:multi?'scenes':'master',episode,workflow,plan,export:output,checksum:rendered.checksum,bytes:rendered.bytes,duration:6,
+    mode:scheduled?'scheduled':multi?'scenes':'master',episode,workflow,plan,export:output,checksum:rendered.checksum,bytes:rendered.bytes,duration:6,
     profile:job.plan.profile,finalReview,approval,output:process.env.CFA_8C_EVIDENCE?join(root,'output.mp4'):'temporary'}))
 } finally {
   await db.close()

@@ -44,3 +44,7 @@ Install [private beta controls](PRIVATE_BETA_SETUP.md) only in V2 staging and re
 ## Phase 8
 
 Use the [AI Shortcut Telugu procedure](AI_SHORTCUT_TELUGU_TEMPLATE.md) for the operator-run provider-free walkthrough, then verify [scheduler configuration](FACTORY_SCHEDULER.md) separately.
+
+## Phase 8D.2
+
+See the [scheduled production capability matrix](PHASE_8D2_COMPLETION.md) and [staging workflow](SCHEDULED_PRODUCTION_WORKFLOWS.md). Hosted acceptance remains a separate gate.

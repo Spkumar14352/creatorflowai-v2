@@ -26,6 +26,7 @@ jobs:
           npm run test:render
           npm run test:factory-production
           CFA_FACTORY_SCENES=true npm run test:factory-production
+          node supabase/tests/factory_automation.integration.mjs
           node scripts/tus-smoke.mjs
   readiness:
     runs-on: ubuntu-latest
