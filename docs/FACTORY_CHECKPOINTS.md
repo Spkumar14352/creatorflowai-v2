@@ -11,3 +11,7 @@
 Review changes append history. Revoking or superseding the plan prevents queued work from being newly claimed and prevents later publishing handoff through existing eligibility checks. A render already claimed may finish, preserving its historical bytes. Revocation does not retract those bytes. The standard render cancellation RPC applies to unclaimed jobs.
 
 Separate human checkpoints for automated research assertions, per-scene spending offers, thumbnail approval, music rights and publication metadata are not introduced by this path. Existing review rules still govern those tools.
+
+## Phase 8C.2 scene production
+
+See the [updated capability matrix](PHASE_8C2_COMPLETION.md) and the [staging setup and scene assembly walkthrough](FACTORY_MULTI_SCENE_ASSEMBLY.md).

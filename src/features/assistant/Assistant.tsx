@@ -19,7 +19,20 @@ const statuses:Record<string,string>={queued:'Queued',processing:'Processing',co
 export function Assistant({client,brandId,projects}:{client:SupabaseClient;brandId:string;projects:Project[]}) {
   const [params]=useSearchParams()
   const pinnedProject=params.get('project')??''
+  const factoryEpisode=params.get('episode')??''
   const pinnedResearch=params.get('research')??''
+  const [factoryScript,setFactoryScript]=useState('')
+  const [scriptOptions,setScriptOptions]=useState<{job_id:string;body:string;reviewed_at:string}[]>([])
+  useEffect(()=>{
+    if(!factoryEpisode)return
+    const abort=new AbortController()
+    void client.rpc('cfa_factory_text_status',{p_brand:brandId,p_episode:factoryEpisode}).abortSignal(abort.signal)
+      .then(({data,error})=>{
+        if(!abort.signal.aborted&&!error&&Array.isArray(data))
+          setScriptOptions(data.filter((row)=>row.task==='script'&&row.reviewed_at&&row.body))
+      })
+    return ()=>abort.abort()
+  },[client,brandId,factoryEpisode])
   const [chats,setChats]=useState<Chat[]|null>(null)
   const [chatId,setChatId]=useState(params.get('conversation')??'')
   const [title,setTitle]=useState('')
@@ -169,13 +182,13 @@ export function Assistant({client,brandId,projects}:{client:SupabaseClient;brand
   }
 
   function submit() {
-    if(kind==='translation'||!chat?.project_id||!offer||!approved||!prompt.trim()||(workflowId&&(!workflow||!['script','scenes'].includes(kind))))return
+    if((factoryEpisode&&kind==='scenes'&&!factoryScript)||kind==='translation'||!chat?.project_id||!offer||!approved||!prompt.trim()||((workflowId||factoryEpisode)&&(!workflow||!['script','scenes'].includes(kind))))return
     const context=contextualResearch.some((row)=>row.id===researchId)?researchId:null
     void run(async()=>{
-      const id=identifier('request',JSON.stringify([chatId,prompt,kind,language,context,offer.price_id,offer.credits,workflow?.id,workflow?.plan_hash]))
-      const {data,error}=await client.rpc(workflow?'cfa_submit_workflow_assistant':'cfa_submit_assistant',{
+      const id=identifier('request',JSON.stringify([chatId,prompt,kind,language,context,offer.price_id,offer.credits,workflow?.id,workflow?.plan_hash,factoryScript]))
+      const {data,error}=await client.rpc(factoryEpisode?'cfa_factory_submit_text':workflow?'cfa_submit_workflow_assistant':'cfa_submit_assistant',{
         p_brand:brandId,p_conversation:chatId,p_request:id,p_prompt:prompt,p_format:kind,p_language:language,
-        p_research:context,p_price:offer.price_id,p_credits:offer.credits,
+        ...(factoryEpisode?{p_episode:factoryEpisode,p_mode:'managed',p_script_job:kind==='scenes'?factoryScript:null}:{p_research:context}),p_price:offer.price_id,p_credits:offer.credits,
         ...(workflow?{p_workflow:workflow.id,p_plan_hash:workflow.plan_hash}:{}),
       })
       if(error)throw error
@@ -269,11 +282,18 @@ export function Assistant({client,brandId,projects}:{client:SupabaseClient;brand
               onChange={(e)=>setApproved(e.target.checked)} />Approve {offer.credits} credits and sending this context to OpenAI.</label>}
             <div className="flex flex-wrap gap-2">
               <button className="studio-secondary" disabled={!prompt.trim()} onClick={saveNote}>Save note</button>
-              <button className="studio-primary" disabled={kind==='translation'||!prompt.trim()||!chat.project_id||!offer||!approved||Boolean(workflowId&&(!workflow||!['script','scenes'].includes(kind)))} onClick={submit}>Approve and queue draft</button>
+              <button className="studio-primary" disabled={(factoryEpisode&&kind==='scenes'&&!factoryScript)||kind==='translation'||!prompt.trim()||!chat.project_id||!offer||!approved||Boolean((workflowId||factoryEpisode)&&(!workflow||!['script','scenes'].includes(kind)))} onClick={submit}>Approve and queue draft</button>
             </div>
           </fieldset>
+          {factoryEpisode&&kind==='scenes'&&<label className="grid gap-1">Approved episode script
+            <select value={factoryScript} onChange={(event)=>{setFactoryScript(event.target.value);setApproved(false)}}>
+              <option value="">Select an approved script</option>{scriptOptions.map((script)=><option key={script.job_id} value={script.job_id}>
+                {new Date(script.reviewed_at).toLocaleString()} · {script.body.slice(0,70)}</option>)}
+            </select>
+            <span className="text-sm text-muted">The selected script is included with the storyboard request.</span>
+          </label>}
           {chat.project_id&&<ExternalDraft key={chat.id} client={client} brand={brandId} conversation={chat.id}
-            language={language} prompt={prompt} format={kind} blocked={busy} onQueued={refresh} />}
+            language={language} prompt={prompt} format={kind} factoryEpisode={factoryEpisode} factoryScript={kind==='scenes'?factoryScript:undefined} blocked={busy||Boolean(factoryEpisode&&kind==='scenes'&&!factoryScript)} onQueued={refresh} />}
           {job&&<p className="text-sm text-muted" role="status">{execution?.id===job.id?
             execution.mode+' · '+execution.stage.replaceAll('_',' '):statuses[job.status]??job.status}
             {execution?.id===job.id&&execution.inputTokens!==null&&execution.outputTokens!==null&&

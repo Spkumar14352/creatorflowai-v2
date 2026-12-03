@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {PGlite} from '@electric-sql/pglite'
 import {readFileSync,readdirSync} from 'node:fs'
-import {createHash} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 
 const db=new PGlite()
 const ids=Array.from({length:19},(_,i)=>'12377777-1111-4111-8111-'+String(i+1).padStart(12,'0'))
@@ -80,6 +80,43 @@ try{
  assert.equal(completedLocal.id,done)
  assert.ok(await finish(done,completedLocal.lease,tokenHash,validPlan,null))
  await role('authenticated')
+ await reset()
+ await query('update auth.users set email_confirmed_at=now() where id=$1',[owner])
+ await query("insert into release_controls(environment,project_ref) values('staging','abcdefghijklmnopqrst')")
+ await query('insert into factory_production_policy values($1,true)',[workspace])
+ await role('authenticated')
+ const series=await value("select cfa_factory_save_series($1,null,null,'Text series','te',6,300,'{}') as value",[brand])
+ const topic=await value("select cfa_factory_topic($1,$2,'AI Factory','short','Synthetic',null) as value",[brand,series])
+ await query("select cfa_factory_review($1,$2,'approved')",[brand,topic])
+ const episode=await value('select cfa_factory_episode($1,$2,null) as value',[brand,topic])
+ const episodeProject=await value('select project_id as value from factory_episodes where id=$1',[episode])
+ const episodeChat=randomUUID()
+ await query("select cfa_create_conversation($1,$2,$3,'Factory text')",[brand,episodeProject,episodeChat])
+ const request=randomUUID(), scenesRequest=randomUUID()
+ const submitFactory=(id,task,script=null)=>value("select cfa_factory_submit_text($1,$2,$3,$4,'Draft production content',$5,'te','local',$6,p_script_job=>$7) as value",
+   [brand,episode,episodeChat,id,task,worker,script])
+ await assert.rejects(submitFactory(scenesRequest,'scenes'),{code:'42501'})
+ const scriptJob=await submitFactory(request,'script')
+ assert.equal(await submitFactory(request,'script'),scriptJob)
+ await role('service_role')
+ const scriptClaim=await claim('fixture-local',tokenHash)
+ assert.equal(scriptClaim.id,scriptJob)
+ assert.ok(await finish(scriptJob,scriptClaim.lease,tokenHash,validPlan,null))
+ await role('authenticated')
+ const scripts=await value('select cfa_factory_text_status($1,$2) as value',[brand,episode])
+ assert.equal(scripts[0].assistant_plan_id!==null,true)
+ await query('select cfa_factory_review_script($1,$2,$3,$4)',[brand,episode,scriptJob,scripts[0].body_hash])
+ const scenesJob=await submitFactory(scenesRequest,'scenes',scriptJob)
+ await role('service_role')
+ const sceneClaim=await claim('fixture-local',tokenHash)
+ assert.equal(sceneClaim.id,scenesJob)
+ assert.match(sceneClaim.prompt,/Approved script/)
+ await assert.rejects(finish(scenesJob,sceneClaim.lease,tokenHash,{title:'invalid'},null),{code:'22023'})
+ assert.ok(await finish(scenesJob,sceneClaim.lease,tokenHash,validPlan,null))
+ await role('authenticated')
+ const sceneDraft=await value('select cfa_factory_save_storyboard_draft($1,$2,$3,null,$4) as value',
+  [brand,episode,scenesJob,JSON.stringify([{key:randomUUID(),description:'Reviewed fixture draft text',narration:'తెలుగు',durationMs:6000}])])
+ assert.equal(await value('select reviewed_at as value from blueprint_versions where id=$1',[sceneDraft]),null)
  const abandoned=await enqueue(localAbandoned,'local',worker)
  const localId=await enqueue(localRequest,'local',worker)
  await role('service_role')

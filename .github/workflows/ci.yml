@@ -25,6 +25,7 @@ jobs:
           export CFA_RENDER_FONT_TE="$(find /usr/share/fonts -iname 'NotoSansTelugu-Regular.ttf' -print -quit)"
           npm run test:render
           npm run test:factory-production
+          CFA_FACTORY_SCENES=true npm run test:factory-production
           node scripts/tus-smoke.mjs
   readiness:
     runs-on: ubuntu-latest

@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { writeFile } from 'node:fs/promises'
+import { rename, writeFile } from 'node:fs/promises'
 import { overlays, type Clip } from '../src/features/production/timeline.ts'
 
 import { renderFormat } from '../src/features/production/renderProfiles.ts'
@@ -31,10 +31,21 @@ export async function validateImage(file: string, cwd: string) {
 }
 
 export async function mixTimeline(cwd: string, clips: Clip[], sources: Map<string, Source>,
-  profile = 'landscape-720', frameRate = 24, mode: 'production' | 'local-benchmark' = 'production') {
+  profile = 'landscape-720', frameRate = 24, mode: 'production' | 'local-benchmark' = 'production', sceneDurationMs?: number) {
   const {width,height,fps}=renderFormat(profile,frameRate)
   const geometry=`scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${fps}`
-  const duration = await mediaDuration('master.mp4', cwd)
+  const fromScenes = sceneDurationMs !== undefined
+  const duration = fromScenes ? sceneDurationMs / 1000 : await mediaDuration('master.mp4', cwd)
+  if (fromScenes) {
+    let cursor=0
+    for (const clip of clips) {
+      if (clip.track!=='video' || clip.startMs!==cursor || clip.durationMs<100 || clip.transition!=='cut')
+        throw new Error('Factory scenes must be contiguous video cuts')
+      cursor+=clip.durationMs
+    }
+    if (!Number.isSafeInteger(sceneDurationMs) || cursor!==sceneDurationMs || cursor<100)
+      throw new Error('Factory scene coverage does not match approved duration')
+  }
   const extended=mode==='local-benchmark'||profile==='landscape-1080-5m'
   if (duration > (extended?300:maxMasterSeconds) || clips.length > 24) throw new Error('Timeline exceeds renderer limits')
   const args = ['-hide_banner','-loglevel','error','-nostdin','-y','-filter_complex_threads','1']
@@ -42,7 +53,8 @@ export async function mixTimeline(cwd: string, clips: Clip[], sources: Map<strin
     if (image) args.push('-loop','1','-framerate',String(fps))
     args.push('-protocol_whitelist','file,pipe','-format_whitelist',mediaFormats,'-threads','1','-i',file)
   }
-  input('master.mp4')
+  if (fromScenes) args.push('-f','lavfi','-i','color=c=black:s=320x180:r='+fps)
+  else input('master.mp4')
   const filters = [`[0:v]${geometry},format=yuv420p[v0]`,
     `anullsrc=r=48000:cl=stereo,atrim=duration=${duration}[a0]`]
   const audio = ['[a0]']
@@ -133,4 +145,18 @@ export async function verifyDecodable(file:string,cwd:string) {
   await command('ffmpeg',['-hide_banner','-loglevel','error','-xerror','-nostdin','-threads','1',
     '-protocol_whitelist','file,pipe','-format_whitelist',mediaFormats,'-i',file,
     '-map','0:v:0?','-map','0:a:0?','-f','null','-'],cwd,120_000)
+}
+
+export async function composeFactoryScenes(cwd: string, clips: Clip[], sources: Map<string, Source>,
+  profile: string, fps: number, durationMs: number) {
+  const visuals=clips.filter((clip)=>clip.track==='video')
+  // Match the approved frame grid before claiming exact slide boundaries.
+  if (visuals.some((clip)=>Math.abs(Math.round(clip.startMs*fps/1000)*1000/fps-clip.startMs)>1
+    || Math.abs(Math.round(clip.durationMs*fps/1000)*1000/fps-clip.durationMs)>1))
+    throw new Error('Factory scene timing must align to the approved frame rate')
+  await mixTimeline(cwd,visuals,sources,profile,fps,'production',durationMs)
+  await rename(cwd+'/output.mp4',cwd+'/master.mp4')
+  await command('ffmpeg',['-hide_banner','-loglevel','error','-y','-nostdin','-protocol_whitelist','file,pipe',
+    '-i','master.mp4','-map','0:v:0','-frames:v','1','-threads','1','thumbnail.jpg'],cwd,20000)
+  await mixTimeline(cwd,clips.filter((clip)=>clip.track!=='video'),sources,profile,fps)
 }

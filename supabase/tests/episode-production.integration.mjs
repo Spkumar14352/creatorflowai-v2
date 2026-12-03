@@ -1,16 +1,17 @@
 /* global process, console */
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { PGlite } from '@electric-sql/pglite'
-import { mixTimeline, probeMedia } from '../../workers/mix.ts'
+import { composeFactoryScenes, mixTimeline, probeMedia } from '../../workers/mix.ts'
 import { inspectFile } from '../../workers/media-stream.ts'
 import { serializeSubtitles } from '../../src/features/production/subtitles.ts'
 
+const multi=process.env.CFA_FACTORY_SCENES==='true'
 const font=process.env.CFA_RENDER_FONT_TE
 if(!font)throw new Error('Set CFA_RENDER_FONT_TE for the provider-free integration.')
 const root=process.env.CFA_8C_EVIDENCE ? resolve(process.env.CFA_8C_EVIDENCE) : await mkdtemp(join(tmpdir(),'cfa-8c-'))
@@ -39,12 +40,16 @@ try {
   const episode=await read('select cfa_factory_episode($1,$2,null) as value',[brand,topic])
   const project=await read('select project_id as value from factory_episodes where id=$1',[episode])
   const workflow=await read('select cfa_factory_workflow($1,$2) as value',[brand,episode])
-  const scenes=['తెలుగు కథ','చిన్న వివరణ'].map((narration)=>({key:randomUUID(),description:narration,narration,durationMs:3000}))
+  const scenes=(multi?['తెలుగు కథ','చిన్న వివరణ','చివరి దృశ్యం']:['తెలుగు కథ','చిన్న వివరణ']).map((narration)=>({key:randomUUID(),description:narration,narration,durationMs:multi?2000:3000}))
   const draft=await read('select cfa_save_blueprint($1,$2,null,$3,false) as value',[brand,project,JSON.stringify(scenes)])
   const board=await read('select cfa_save_blueprint($1,$2,$3,$4,true) as value',[brand,project,draft,JSON.stringify(scenes)])
 
   const ffmpeg=(args)=>execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-nostdin','-y',...args],{cwd:root,stdio:'pipe'})
-  ffmpeg(['-f','lavfi','-i','color=c=0x263655:s=320x180:r=24','-t','6','-c:v','libx264','-threads','1','master.mp4'])
+  if(multi) {
+    ffmpeg(['-f','lavfi','-i','color=red:s=320x180','-frames:v','1','-threads','1','first.png'])
+    ffmpeg(['-f','lavfi','-i','color=green:s=320x180:r=24','-t','3','-c:v','libx264','-threads','1','second.mp4'])
+    ffmpeg(['-f','lavfi','-i','color=blue:s=320x180','-frames:v','1','-threads','1','third.png'])
+  } else ffmpeg(['-f','lavfi','-i','color=c=0x263655:s=320x180:r=24','-t','6','-c:v','libx264','-threads','1','master.mp4'])
   ffmpeg(['-f','lavfi','-i','sine=f=440:r=48000','-t','6','narration.wav'])
   await cp(font,join(root,'render-font.ttf'))
   const master=randomUUID(), narration=randomUUID()
@@ -57,10 +62,18 @@ try {
     return object
   }
   await service()
-  const raw=await ingest(master,'master.mp4')
+  const visuals=multi?[['first.png',randomUUID()],['second.mp4',randomUUID()],['third.png',randomUUID()]]:[]
+  const raw=multi?null:await ingest(master,'master.mp4')
+  for(const [file,id] of visuals)await ingest(id,file)
   await ingest(narration,'narration.wav')
   await login(owner)
-  const prepare=(selectedBoard)=>read("select cfa_factory_prepare_production($1,$2,$3,$4,$5,'తెలుగు కథ','portrait-720') as value",[brand,episode,selectedBoard,master,narration])
+  const seo=multi?await read("select cfa_save_research($1,$2,null,$3,'తెలుగు వీడియో','te','{}','[]',$4) as value",
+    [brand,project,randomUUID(),{title:'తెలుగు వీడియో',description:'Synthetic educational example',tags:'Telugu, demo'}]):null
+  const seoId=multi?await read('select id as value from seo_packages where brand_id=$1 and research_brief_id=$2',[brand,seo]):null
+  const slots=multi?(await db.query('select scene_id from blueprint_scenes where blueprint_version_id=$1 order by position',[board])).rows:[]
+  const attachments=slots.map((slot,i)=>({scene:slot.scene_id,asset:visuals[i][1],offsetMs:i===1?500:0}))
+  const prepare=(selectedBoard)=>multi?read("select cfa_factory_prepare_scenes($1,$2,$3,$4,$5,'తెలుగు కథ','portrait-720',$6) as value",
+    [brand,episode,selectedBoard,JSON.stringify(attachments),narration,seoId]):read("select cfa_factory_prepare_production($1,$2,$3,$4,$5,'తెలుగు కథ','portrait-720') as value",[brand,episode,selectedBoard,master,narration])
   await assert.rejects(prepare(draft),{code:'22023'})
   const plan=await prepare(board)
   const hash=await read('select plan_hash as value from factory_production_plans where id=$1',[plan])
@@ -78,7 +91,7 @@ try {
   await login(owner)
   await assert.rejects(queue(),{code:'42501'})
   await review('approved')
-  const output=await queue()
+  let output=await queue()
   assert.equal(await queue(),output)
   await review('revoked')
   await service()
@@ -87,15 +100,43 @@ try {
   await login(owner)
   await assert.rejects(queue(),{code:'42501'})
   await review('approved')
+  if(multi) {
+    await read('select cfa_profile_render_cancel($1)',[output])
+    const previous=output
+    output=await read('select cfa_factory_queue_production($1,$2,$3,true) as value',[brand,plan,hash])
+    assert.notEqual(output,previous)
+    assert.equal(await queue(),output)
+  }
   await service()
   const job=await claim()
   assert.equal(job.exportId,output)
   assert.equal(job.factoryDurationMs,6000)
-  assert.ok(job.plan.sources.some((item)=>item.id===master&&item.checksum===raw.checksum))
-  assert.deepEqual(job.plan.clips.map((clip)=>clip.track),['subtitles','subtitles','dialogue'])
+  if(multi) {
+    assert.equal(job.plan.master,null)
+    assert.equal(job.plan.sceneDurationMs,6000)
+    assert.equal(job.plan.sources.length,4)
+    assert.deepEqual(job.plan.clips.filter((clip)=>clip.track==='video').map((clip)=>clip.startMs),[0,2000,4000])
+  } else {
+    assert.ok(job.plan.sources.some((item)=>item.id===master&&item.checksum===raw.checksum))
+    assert.deepEqual(job.plan.clips.map((clip)=>clip.track),['subtitles','subtitles','dialogue'])
+  }
   const update=(stage,asset=null)=>read('select cfa_profile_render_update($1,$2,$3,$4)',[output,job.lease,stage,asset])
   await update('rendering')
-  await mixTimeline(root,job.plan.clips,new Map([[narration,{file:'narration.wav',image:false}]]),job.plan.profile,job.plan.fps)
+  const sources=new Map([[narration,{file:'narration.wav',image:false}]])
+  for(const [file,id] of visuals)sources.set(id,{file,image:file.endsWith('.png')})
+  if(multi) {
+    await composeFactoryScenes(root,job.plan.clips,sources,job.plan.profile,job.plan.fps,job.plan.sceneDurationMs)
+    for(const [kind,file] of [['raw_master','master.mp4'],['thumbnail','thumbnail.jpg']]) {
+      const id=createHash('md5').update(output+':'+kind).digest('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5')
+      await ingest(id,file)
+      await read('select cfa_factory_register_render_artifact($1,$2,$3,$4)',[output,job.lease,kind,id])
+    }
+    for(const [time,dominant] of [[1,0],[3,1],[5,2]]) {
+      const rgb=execFileSync('ffmpeg',['-v','error','-ss',String(time),'-i','output.mp4','-vf','crop=2:2:360:620',
+        '-frames:v','1','-pix_fmt','rgb24','-f','rawvideo','-'],{cwd:root})
+      assert.equal(Math.max(rgb[0],rgb[1],rgb[2]),rgb[dominant])
+    }
+  } else await mixTimeline(root,job.plan.clips,sources,job.plan.profile,job.plan.fps)
   const probe=await probeMedia('output.mp4',root)
   assert.equal(Number(probe.format.duration),6)
   assert.ok(probe.streams.some((stream)=>stream.codec_type==='video'&&stream.width===720&&stream.height===1280))
@@ -110,6 +151,11 @@ try {
   const status=await read('select cfa_factory_production_status($1,$2) as value',[brand,episode])
   assert.equal(status.plans[0].status,'verified')
   assert.equal(status.plans[0].checksum,rendered.checksum)
+  if(multi) {
+    assert.equal(status.plans[0].seo.id,seoId)
+    assert.deepEqual(Object.keys(status.plans[0].artifacts).sort(),['raw_master','thumbnail'])
+    assert.equal(status.plans[0].final_approval_id,null)
+  }
   const finalReview=randomUUID()
   await read("select cfa_request_review($1,$2,$3,null,$4,$5,null,'{\"title\":\"Synthetic Telugu fixture\"}')",[brand,finalReview,output,project,owner])
   assert.equal((await read('select cfa_factory_production_status($1,$2) as value',[brand,episode])).plans[0].final_approval_id,null)
@@ -117,10 +163,25 @@ try {
   await read("select cfa_review_decide($1,$2,$3,'approved',$4,null)",[brand,finalReview,approval,
     {quality:true,language:true,brand:true,metadata:true,rights:true,exactVersion:true}])
   assert.equal((await read('select cfa_factory_production_status($1,$2) as value',[brand,episode])).plans[0].final_approval_id,approval)
+  if(multi) {
+    const thumbnailReview=randomUUID()
+    await read("select cfa_request_review($1,$2,null,$3,$4,$5,null,$6)",
+      [brand,thumbnailReview,status.plans[0].artifacts.thumbnail.version,project,owner,{title:'Synthetic thumbnail'}])
+    await read("select cfa_review_decide($1,$2,$3,'approved',$4,null)",[brand,thumbnailReview,randomUUID(),
+      {quality:true,language:true,brand:true,metadata:true,rights:true,exactVersion:true}])
+  }
+  const finalPackage=(await read('select cfa_factory_production_status($1,$2) as value',[brand,episode])).plans[0]
+  if(multi) {
+    assert.equal(finalPackage.artifacts.thumbnail.approved,true)
+    assert.ok(finalPackage.sources.length>0)
+    assert.ok(finalPackage.seo.content.description)
+  }
   await db.exec('reset role')
   assert.equal(await read('select count(*)::int as value from generation_jobs'),0)
+  await writeFile(join(root,'manifest.json'),JSON.stringify({export:output,checksum:rendered.checksum,approval,
+    planHash:hash,artifacts:finalPackage.artifacts,seo:finalPackage.seo,sources:finalPackage.sources},null,2))
   console.log(JSON.stringify({environment:'PGlite database and local FFmpeg with filesystem bytes',
-    episode,workflow,plan,export:output,checksum:rendered.checksum,bytes:rendered.bytes,duration:6,
+    mode:multi?'scenes':'master',episode,workflow,plan,export:output,checksum:rendered.checksum,bytes:rendered.bytes,duration:6,
     profile:job.plan.profile,finalReview,approval,output:process.env.CFA_8C_EVIDENCE?join(root,'output.mp4'):'temporary'}))
 } finally {
   await db.close()

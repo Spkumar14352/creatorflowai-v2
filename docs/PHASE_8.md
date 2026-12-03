@@ -24,3 +24,7 @@ Hosted verification is pending. The local attempt to access the public GitHub AP
 ## Phase 8C provider-free production
 
 See the [Phase 8C status](PHASE_8C_COMPLETION.md) and the [staging installation and workflow](FACTORY_PRODUCTION_ORCHESTRATION.md). The existing hosted release gates apply.
+
+## Phase 8C.2 scene production
+
+See the [updated capability matrix](PHASE_8C2_COMPLETION.md) and the [staging setup and scene assembly walkthrough](FACTORY_MULTI_SCENE_ASSEMBLY.md).
